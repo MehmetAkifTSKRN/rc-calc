@@ -47,7 +47,7 @@ const UI = {
   untitled: ['My plane', 'Uçağım'], calcH: ['Quick calculators', 'Hızlı hesaplayıcılar'], calcSub: ['Single-purpose tools for a plane you already have, or to check one number.', 'Elindeki bir uçak ya da tek bir değeri kontrol etmek için küçük araçlar.'],
   wikiH: ['RC plane wiki', 'RC uçak wiki'], wikiSub: ['Short articles in plain language. New to this? Read the first three in order.', 'Sade dille kısa yazılar. Yeni misin? İlk üçünü sırayla oku.'], search: ['Search the wiki', "Wiki'de ara"], noHit: ['No article matches. Try a shorter word.', 'Eşleşen yazı yok. Daha kısa bir kelime dene.'], back: ['All articles', 'Tüm yazılar'], next: ['Next', 'Sonraki'],
   foot: ['These are first-draft estimates from textbook formulas, usually within about 10 to 20% for speeds and thrust. Check the balance point and power draw on the real model before you fly.', 'Bunlar ders kitabı formülleriyle yapılan ilk tahminlerdir; hız ve itkide sapma genelde %10–20 civarındadır. Uçmadan önce denge noktasını ve akım çekişini gerçek modelde kontrol et.'],
-  flowUp: ['nose', 'burun'], none: ['None', 'Yok'], help: ['Help', 'Yardım'], close: ['Close', 'Kapat'], changed: ['Design updated. Use Undo to go back.', 'Tasarım güncellendi. Geri Al ile dönebilirsin.'],
+  flowUp: ['nose', 'burun'], none: ['None', 'Yok'], help: ['Help', 'Yardım'], close: ['Close', 'Kapat'], tipEx: ['Example drawing, not your exact sizes', 'Örnek çizim, senin ölçülerin değildir'], changed: ['Design updated. Use Undo to go back.', 'Tasarım güncellendi. Geri Al ile dönebilirsin.'],
   elevator: ['Elevator', 'İrtifa dümeni'], rudder: ['Rudder', 'İstikamet dümeni'], aileron: ['Aileron', 'Kanatçık'], elevonW: ['Elevon', 'Elevon']
 };
 

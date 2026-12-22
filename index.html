@@ -42,7 +42,7 @@
     <div class="pad">
       <h2 data-t="maths">The maths</h2><p class="sub" id="mathsSub"></p>
       <div id="maths"></div>
-      <h2 class="est-only" data-t="how">How it will fly</h2>
+      <h2 class="est-only"><span data-t="how">How it will fly</span> <span id="scq"></span></h2>
       <div class="two est-only"><p id="verdict"></p><div id="scores"></div></div>
       <h2 data-t="notes">Advice for this design</h2>
       <div id="notes"></div>
@@ -58,11 +58,13 @@
 <main id="p-calculators" class="page" hidden><h1 data-t="calcH"></h1><p class="sub" data-t="calcSub"></p><p id="calcNote"></p><div id="calcs"></div></main>
 <main id="p-wiki" class="page" hidden></main>
 <footer><p data-t="foot"></p></footer>
+<div id="tip" role="dialog" tabindex="-1" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="engine.js"></script>
 <script src="i18n.js"></script>
 <script src="wiki.js"></script>
 <script src="preview.js"></script>
+<script src="help.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

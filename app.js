@@ -62,21 +62,23 @@ let tm; function toast(s) { $('toast').textContent = s; $('toast').classList.add
 
 /* ---- form ---- */
 const num = v => String(+(+v).toFixed(2));
+/* the "?" mark. Its text and drawing live in help.js */
+const tipName = k => FT[k]?.[L()] ?? RT[k]?.[L()] ?? TIPS[k][2 + L()];
+const qm = k => TIPS[k] ? `<button type="button" class="qm" data-tip="${k}" aria-label="${T('help')}: ${tipName(k)}">?</button>` : '';
 function fld(k, o = {}) {
   const f = F[k], id = o.id || 'f-' + k, t = FT[k], { u, f: q } = kk(f[0]), d = S.d, mn = bound(f, 1, d), mx = bound(f, 2, d), st = imp() && q !== 1 ? 'any' : f[3];
-  return `<div class="fld"><label for="${id}">${t[L()]} <button type="button" class="q" data-q="${id}" aria-expanded="false" aria-label="${T('help')}: ${t[L()]}">?</button></label><div class="n"><input type="number" id="${id}" data-k="${k}" step="any" inputmode="decimal" value="${num(d[k] * q)}"><span>${u}</span></div><input type="range" id="${id}-r" data-k="${k}" min="${mn * q}" max="${mx * q}" step="${st}" value="${d[k] * q}" aria-label="${t[L()]}">${hlp(id, t)}</div>`;
+  return `<div class="fld"><div class="lb"><label for="${id}">${t[L()]}</label>${qm(k)}</div><div class="n"><input type="number" id="${id}" data-k="${k}" step="any" inputmode="decimal" value="${num(d[k] * q)}"><span>${u}</span></div><input type="range" id="${id}-r" data-k="${k}" min="${mn * q}" max="${mx * q}" step="${st}" value="${d[k] * q}" aria-label="${t[L()]}"></div>`;
 }
-const hlp = (id, t) => `<p class="h" id="${id}-h" hidden>${t[2 + L()]} <a href="#wiki-${t[4]}">${T('more')}</a></p>`;
 function sel(k, id = 'f-' + k) {
   const t = FT[k], src = k === 'mission' ? MISSION_T : k === 'airfoil' ? Object.fromEntries(Object.entries(AIRFOILS).map(([a, b]) => [a, [b.name, { plank: 'Güçlü refleks (plank)', flat: 'Düz levha', curved: 'Kavisli levha', kfm: 'KFm2 (basamaklı)', mh45: 'MH 45 (refleks)', mh60: 'MH 60 (refleks)' }[a] || b.name]])) : OPT[k];
   const v = k === 'kink' ? +S.d.kink : S.d[k];
-  return `<div class="fld sel"><label for="${id}">${t[L()]} <button type="button" class="q" data-q="${id}" aria-expanded="false" aria-label="${T('help')}: ${t[L()]}">?</button></label><select id="${id}" data-s="${k}">${Object.entries(src).map(([a, b]) => `<option value="${a}"${String(v) === a ? ' selected' : ''}>${b[L()]}</option>`).join('')}</select>${k === 'airfoil' ? `<p class="h">${AFNOTE[S.d.airfoil][L()]}</p>` : k === 'mission' ? `<p class="h">${MISSION_T[S.d.mission][2 + L()]}.</p>` : ''}${hlp(id, t)}</div>`;
+  return `<div class="fld sel"><div class="lb"><label for="${id}">${t[L()]}</label>${qm(k)}</div><select id="${id}" data-s="${k}">${Object.entries(src).map(([a, b]) => `<option value="${a}"${String(v) === a ? ' selected' : ''}>${b[L()]}</option>`).join('')}</select>${k === 'airfoil' ? `<p class="h">${AFNOTE[S.d.airfoil][L()]}</p>` : k === 'mission' ? `<p class="h">${MISSION_T[S.d.mission][2 + L()]}.</p>` : ''}</div>`;
 }
 /* icon buttons for layout, fuselage, tail, fins and motor position */
 let minis;
 function pick(k, off) {
   const t = FT[k], d = S.d, id = 'p-' + k;
-  return `<fieldset class="pick"><legend>${t[L()]} <button type="button" class="q" data-q="${id}" aria-expanded="false" aria-label="${T('help')}: ${t[L()]}">?</button></legend><div class="opts o-${k}">${Object.keys(OPT[k]).map(v => `<button type="button" id="${id}-${v}" data-p="${k}" data-val="${v}" aria-pressed="${d[k] === v}"${v === off ? ' disabled' : ''}>${minis[k]?.[v] || icon(k, v, d)}<span>${OPT[k][v][L()]}</span></button>`).join('')}</div><p class="now">${PICK[k][d[k]][L()]}${off ? ' ' + T('noV') : ''}</p>${hlp(id, t)}</fieldset>`;
+  return `<fieldset class="pick"><legend>${t[L()]} ${qm(k)}</legend><div class="opts o-${k}">${Object.keys(OPT[k]).map(v => `<button type="button" id="${id}-${v}" data-p="${k}" data-val="${v}" aria-pressed="${d[k] === v}"${v === off ? ' disabled' : ''}>${minis[k]?.[v] || icon(k, v, d)}<span>${OPT[k][v][L()]}</span></button>`).join('')}</div><p class="now">${PICK[k][d[k]][L()]}${off ? ' ' + T('noV') : ''}</p></fieldset>`;
 }
 function choose(d, k, v) {
   if (d[k] === v) return;
@@ -136,8 +138,7 @@ $('form').addEventListener('change', e => {
 });
 $('form').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.q) { e.preventDefault(); const h = $(b.dataset.q + '-h'); h.hidden = !h.hidden; b.setAttribute('aria-expanded', !h.hidden); }
-  else if (b.dataset.p) { const v = b.dataset.val, was = S.d.tail; if (S.d[b.dataset.p] !== v) { apply(d => choose(d, b.dataset.p, v)); toast(T(v === 'twin' && was === 'v' ? 'toInv' : 'changed')); } }
+  if (b.dataset.p) { const v = b.dataset.val, was = S.d.tail; if (S.d[b.dataset.p] !== v) { apply(d => choose(d, b.dataset.p, v)); toast(T(v === 'twin' && was === 'v' ? 'toInv' : 'changed')); } }
   else if (b.dataset.a === 'auto') apply(d => autosize(d.mission, d.span, d), 1);
   else if (b.dataset.a === 'tail') apply(d => { sizeTail(d); }, 1);
   else if (b.dataset.a === 'pow') apply(d => { sizePower(d); }, 1);
@@ -167,42 +168,42 @@ function maths(d, r) {
   const w = r.w, mm = v => fmt(v, 'mm'), ar = v => fmt(v / 1e4, 'dm2', 1), Y = typical(d, r), C = d.layout === 'conv', G = [], W = d.auw / 1000 * GR, x = ' × ', cb = bar('c'), S_ = vr('S'), one = !d.kink;
   const ss = C ? 'h' : 'c', Vb = bar('V', ss), kg = nf(d.auw / 1000, 2) + ' kg', V2 = v => nf(v, 2);
   const b1 = [];
-  if (!r.less) b1.push([Vb, RT[C ? 'vh' : 'ch'][L()], V2(r.Vh), fr(vr('S', ss) + ' · ' + vr('l', ss), S_ + ' · ' + cb), fr(ar(r.Sh) + x + mm(r.lh), ar(w.S) + x + mm(w.mac)), C ? [r.Vh, 0, 1.1, ...Y.vh, 2, r.safe ? 'more' : ''] : [r.Vh, 0, 1.2, ...Y.vc, 2], C ? 'htail' : 'canard']);
-  b1.push([bar('V', 'v'), RT.vv[L()], nf(r.Vv, 3), fr(vr('S', 'v') + ' · ' + vr('l', 'v'), S_ + ' · ' + vr('b')), fr(ar(r.Sv) + x + mm(r.lv), ar(w.S) + x + mm(d.span)), [r.Vv, 0, .09, ...Y.vv, 3], 'vtail']);
-  if (r.isV) { const g = `${d.vang}°`; b1.push([`${vr('S', 'h')}, ${vr('S', 'v')}`, T('mSplit'), `${ar(r.Sh)}<br>${ar(r.Sv)}`, `${vr('S', 'h')} = ${vr('S', 'V')} cos²Γ<br>${vr('S', 'v')} = ${vr('S', 'V')} sin²Γ`, `${ar(r.St)}${x}cos² ${g}<br>= ${ar(r.St)}${x}sin² ${g}`, T('mSplitN'), 'vtails']); }
-  if (r.cratio && !r.safe) b1.push([vr('k'), T('mRatio'), V2(r.cratio), fr(`${vr('L', 'c')} / ${vr('S', 'c')}`, `${vr('L', 'w')} / ${S_}`), fr(`${nf(r.cshare * 100)}${tt('% of lift', '% kaldırma')} / ${ar(r.Sh)}`, `${nf(100 - r.cshare * 100)}% / ${ar(w.S)}`), [r.cratio, .5, 2.5, 1.1, 2, 2], 'canard']);
-  if (r.need != null) { const cm = AIRFOILS[d.airfoil].cm; b1.push([vr('ε'), RT.tw[L()], fmt(Math.max(0, r.need), '°'), fr(`${vr('C', 'L')} · SM − ${vr('C', 'm')}`, `1.4·10<sup>−5</sup> · AR<sup>1.43</sup> · Λ`), fr(`${V2(r.clc)}${x}${V2(r.sm)} ${cm < 0 ? '+' : '−'} ${nf(Math.abs(cm), 4)}`, `1.4·10<sup>−5</sup>${x}${nf(w.AR, 1)}<sup>1.43</sup>${x}${nf(w.sw4, 1)}°`), tt(`You have ${fmt(+d.washout, '°')}.`, `Sende ${fmt(+d.washout, '°')} var.`), 'flyingwing']); }
+  if (!r.less) b1.push([Vb, C ? 'vh' : 'ch', V2(r.Vh), fr(vr('S', ss) + ' · ' + vr('l', ss), S_ + ' · ' + cb), fr(ar(r.Sh) + x + mm(r.lh), ar(w.S) + x + mm(w.mac)), C ? [r.Vh, 0, 1.1, ...Y.vh, 2, r.safe ? 'more' : ''] : [r.Vh, 0, 1.2, ...Y.vc, 2], C ? 'htail' : 'canard']);
+  b1.push([bar('V', 'v'), 'vv', nf(r.Vv, 3), fr(vr('S', 'v') + ' · ' + vr('l', 'v'), S_ + ' · ' + vr('b')), fr(ar(r.Sv) + x + mm(r.lv), ar(w.S) + x + mm(d.span)), [r.Vv, 0, .09, ...Y.vv, 3], 'vtail']);
+  if (r.isV) { const g = `${d.vang}°`; b1.push([`${vr('S', 'h')}, ${vr('S', 'v')}`, 'split', `${ar(r.Sh)}<br>${ar(r.Sv)}`, `${vr('S', 'h')} = ${vr('S', 'V')} cos²Γ<br>${vr('S', 'v')} = ${vr('S', 'V')} sin²Γ`, `${ar(r.St)}${x}cos² ${g}<br>= ${ar(r.St)}${x}sin² ${g}`, T('mSplitN'), 'vtails']); }
+  if (r.cratio && !r.safe) b1.push([vr('k'), 'ratio', V2(r.cratio), fr(`${vr('L', 'c')} / ${vr('S', 'c')}`, `${vr('L', 'w')} / ${S_}`), fr(`${nf(r.cshare * 100)}${tt('% of lift', '% kaldırma')} / ${ar(r.Sh)}`, `${nf(100 - r.cshare * 100)}% / ${ar(w.S)}`), [r.cratio, .5, 2.5, 1.1, 2, 2], 'canard']);
+  if (r.need != null) { const cm = AIRFOILS[d.airfoil].cm; b1.push([vr('ε'), 'tw', fmt(Math.max(0, r.need), '°'), fr(`${vr('C', 'L')} · SM − ${vr('C', 'm')}`, `1.4·10<sup>−5</sup> · AR<sup>1.43</sup> · Λ`), fr(`${V2(r.clc)}${x}${V2(r.sm)} ${cm < 0 ? '+' : '−'} ${nf(Math.abs(cm), 4)}`, `1.4·10<sup>−5</sup>${x}${nf(w.AR, 1)}<sup>1.43</sup>${x}${nf(w.sw4, 1)}°`), tt(`You have ${fmt(+d.washout, '°')}.`, `Sende ${fmt(+d.washout, '°')} var.`), 'flyingwing']); }
   if (r.safe) {
     const eta = C ? nf(r.eta, 1) : '1.4', q = vr('S', 'c'), fa = 1 + 2 / w.AR, fb = 1 + 2 / (r.hAR || 1);
-    b1.push([vr('x', 'NP'), RT.np[L()], mm(r.np), r.less ? vr('x', 'c/4') : C ? `${vr('x', 'c/4')} + η ${fr('1 + 2/AR', `1 + 2/${vr('AR', 'h')}`)} (1 − ${fr('4', 'AR + 2')}) ${Vb} ${cb}` : fr(`${S_} ${vr('x', 'w')} + 1.4 ${q} ${vr('x', 'c')}`, `${S_} + 1.4 ${q}`), r.less ? '' : C ? `${mm(w.xac)} + ${eta}${x}${fr(V2(fa), V2(fb))}${x}${V2(Math.max(0, 1 - 4 / (w.AR + 2)))}${x}${V2(r.Vh)}${x}${mm(w.mac)}` : fr(`${ar(w.S)}${x}${mm(w.xac)} ${r.h.xac < 0 ? '−' : '+'} ${eta}${x}${ar(r.Sh)}${x}${mm(Math.abs(r.h.xac))}`, `${ar(w.S)} + ${eta}${x}${ar(r.Sh)}`), T(r.less ? 'sNpW' : C ? 'sNp' : 'sNpC'), 'formulas']);
+    b1.push([vr('x', 'NP'), 'np', mm(r.np), r.less ? vr('x', 'c/4') : C ? `${vr('x', 'c/4')} + η ${fr('1 + 2/AR', `1 + 2/${vr('AR', 'h')}`)} (1 − ${fr('4', 'AR + 2')}) ${Vb} ${cb}` : fr(`${S_} ${vr('x', 'w')} + 1.4 ${q} ${vr('x', 'c')}`, `${S_} + 1.4 ${q}`), r.less ? '' : C ? `${mm(w.xac)} + ${eta}${x}${fr(V2(fa), V2(fb))}${x}${V2(Math.max(0, 1 - 4 / (w.AR + 2)))}${x}${V2(r.Vh)}${x}${mm(w.mac)}` : fr(`${ar(w.S)}${x}${mm(w.xac)} ${r.h.xac < 0 ? '−' : '+'} ${eta}${x}${ar(r.Sh)}${x}${mm(Math.abs(r.h.xac))}`, `${ar(w.S)} + ${eta}${x}${ar(r.Sh)}`), T(r.less ? 'sNpW' : C ? 'sNp' : 'sNpC'), 'formulas']);
   } else {
   const xw = r.xw, kx = vr('k'), tb = r.less ? '' : `, ${kx} = ${vr('a', ss)}${C ? ' η' : ''} ${fr(vr('S', ss), S_)}${C ? ` (1 − ${fr('dε', 'dα')})` : ''} = ${V2(r.k)}`, aw = r.less || C ? r.aw : r.aw * (1 - r.de);
-  b1.push([vr('x', 'NP'), RT.np[L()], mm(r.np), r.less ? `${vr('x', 'c/4')} + Δ${vr('x', 'ac')}` : fr(`${vr('a', 'w')} ${vr('x', 'w')} + ${kx} ${vr('x', ss)}`, `${vr('a', 'w')} + ${kx}`) + ` − Δ${vr('x', 'f')}`, (r.less ? `${mm(w.xac)} ${xw < w.xac ? '−' : '+'} ${mm(Math.abs(xw - w.xac))}` : fr(`${V2(aw)}${x}${mm(xw)} ${r.h.xac < 0 ? '−' : '+'} ${V2(r.k)}${x}${mm(Math.abs(r.h.xac))}`, `${V2(aw)} + ${V2(r.k)}`) + ` − ${mm(r.dxf)}`), (r.less ? '' : `${tt('with', 'burada')} ${tb.slice(2)}. `) + T('mNp'), 'cg']);
+  b1.push([vr('x', 'NP'), 'np', mm(r.np), r.less ? `${vr('x', 'c/4')} + Δ${vr('x', 'ac')}` : fr(`${vr('a', 'w')} ${vr('x', 'w')} + ${kx} ${vr('x', ss)}`, `${vr('a', 'w')} + ${kx}`) + ` − Δ${vr('x', 'f')}`, (r.less ? `${mm(w.xac)} ${xw < w.xac ? '−' : '+'} ${mm(Math.abs(xw - w.xac))}` : fr(`${V2(aw)}${x}${mm(xw)} ${r.h.xac < 0 ? '−' : '+'} ${V2(r.k)}${x}${mm(Math.abs(r.h.xac))}`, `${V2(aw)} + ${V2(r.k)}`) + ` − ${mm(r.dxf)}`), (r.less ? '' : `${tt('with', 'burada')} ${tb.slice(2)}. `) + T('mNp'), 'cg']);
   }
-  b1.push([vr('x', 'CG'), RT.cg[L()], mm(r.cg), `${vr('x', 'NP')} − SM · ${cb}`, `${mm(r.np)} − ${V2(r.sm)}${x}${mm(w.mac)}`, `${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm(r.cgB)}.`, 'cg']);
-  b1.push(['SM', FT.sm[L()], fmt(d.sm, '%'), fr(`${vr('x', 'NP')} − ${vr('x', 'CG')}`, cb), fr(`${mm(r.np)} − ${mm(r.cg)}`, mm(w.mac)), [d.sm, 0, 25, ...Y.sm, 0, '%'], 'cg']);
-  if (C && !r.safe) b1.push([fr('dε', 'dα'), T('mDown'), V2(r.de), `4.44 (${vr('K', 'A')} ${vr('K', 'λ')} ${vr('K', 'H')} ${rt('cos Λ')})<sup>1.19</sup>`, `~AR ${nf(w.AR, 1)}, λ ${V2(w.taper)}, ${vr('l', 'h')}/${vr('b')} ${V2(r.lh / d.span)}, Λ ${fmt(w.sw4, '°')}`, T('mDownN'), 'htail']);
-  if (!r.less && r.lv > 0) b1.push([vr('B'), T('mB'), nf(r.B, 1), `${fr(vr('l', 'v'), vr('b'))} · ${fr(vr('Γ', r.safe ? '' : 'eff'), vr('C', 'L'))}`, `${fr(mm(r.lv), mm(d.span))}${x}${fr(fmt(r.eda, '°'), V2(r.clc))}`, `${T(r.B > 5 ? 'mBs' : r.B > 3 ? 'mBm' : 'mBu')}${r.safe ? ' ' + T('sCl') + nf(r.clc, 1) + '.' : ''}`, 'angles']);
+  b1.push([vr('x', 'CG'), 'cg', mm(r.cg), `${vr('x', 'NP')} − SM · ${cb}`, `${mm(r.np)} − ${V2(r.sm)}${x}${mm(w.mac)}`, `${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm(r.cgB)}.`, 'cg']);
+  b1.push(['SM', 'sm', fmt(d.sm, '%'), fr(`${vr('x', 'NP')} − ${vr('x', 'CG')}`, cb), fr(`${mm(r.np)} − ${mm(r.cg)}`, mm(w.mac)), [d.sm, 0, 25, ...Y.sm, 0, '%'], 'cg']);
+  if (C && !r.safe) b1.push([fr('dε', 'dα'), 'dwn', V2(r.de), `4.44 (${vr('K', 'A')} ${vr('K', 'λ')} ${vr('K', 'H')} ${rt('cos Λ')})<sup>1.19</sup>`, `~AR ${nf(w.AR, 1)}, λ ${V2(w.taper)}, ${vr('l', 'h')}/${vr('b')} ${V2(r.lh / d.span)}, Λ ${fmt(w.sw4, '°')}`, T('mDownN'), 'htail']);
+  if (!r.less && r.lv > 0) b1.push([vr('B'), 'B', nf(r.B, 1), `${fr(vr('l', 'v'), vr('b'))} · ${fr(vr('Γ', r.safe ? '' : 'eff'), vr('C', 'L'))}`, `${fr(mm(r.lv), mm(d.span))}${x}${fr(fmt(r.eda, '°'), V2(r.clc))}`, `${T(r.B > 5 ? 'mBs' : r.B > 3 ? 'mBm' : 'mBu')}${r.safe ? ' ' + T('sCl') + nf(r.clc, 1) + '.' : ''}`, 'angles']);
   G.push(['mTail', b1]);
   const l = w.taper, b2 = [];
-  b2.push([S_, RT.area[L()], ar(w.S), one ? `${vr('b')} · ${fr(`${vr('c', 'r')} + ${vr('c', 't')}`, '2')}` : tt('sum of the panels', 'panellerin toplamı'), one ? `${mm(d.span)}${x}${fr(`${mm(+d.root)} + ${mm(+d.tip)}`, '2')}` : '', '', 'wing']);
-  b2.push(['AR', RT.AR[L()], nf(w.AR, 1), fr(`${vr('b')}²`, S_), fr(`(${mm(d.span)})²`, ar(w.S)), r.safe ? '' : [w.AR, 0, w.AR > 9 ? 22 : 11, ...Y.AR, 1], 'wing']);
-  b2.push([cb, RT.mac[L()], mm(w.mac), one ? `${fr('2', '3')} ${vr('c', 'r')} ${fr('1 + λ + λ²', '1 + λ')}` : '∫' + vr('c') + '² dy / ∫' + vr('c') + ' dy', one ? `${fr('2', '3')}${x}${mm(+d.root)}${x}${fr(nf(1 + l + l * l, 2), nf(1 + l, 2))}` : '', `${RT.taper[L()]}: λ = ${V2(l)}`, 'wing']);
-  if (!r.safe) b2.push(['Re', RT.re[L()], nf(Math.round(r.reC / 1000) * 1000), fr(`${vr('V')} · ${cb}`, vr('ν')), fr(`${nf(r.vc, 1)} m/s${x}${nf(w.mac / 1000, 3)} m`, `1.46·10<sup>−5</sup> m²/s`), tt(`At the tip near stall: ${nf(Math.round(r.reTip / 1000) * 1000)}.`, `Stall yakınında uçta: ${nf(Math.round(r.reTip / 1000) * 1000)}.`), 'reynolds']);
+  b2.push([S_, 'area', ar(w.S), one ? `${vr('b')} · ${fr(`${vr('c', 'r')} + ${vr('c', 't')}`, '2')}` : tt('sum of the panels', 'panellerin toplamı'), one ? `${mm(d.span)}${x}${fr(`${mm(+d.root)} + ${mm(+d.tip)}`, '2')}` : '', '', 'wing']);
+  b2.push(['AR', 'AR', nf(w.AR, 1), fr(`${vr('b')}²`, S_), fr(`(${mm(d.span)})²`, ar(w.S)), r.safe ? '' : [w.AR, 0, w.AR > 9 ? 22 : 11, ...Y.AR, 1], 'wing']);
+  b2.push([cb, 'mac', mm(w.mac), one ? `${fr('2', '3')} ${vr('c', 'r')} ${fr('1 + λ + λ²', '1 + λ')}` : '∫' + vr('c') + '² dy / ∫' + vr('c') + ' dy', one ? `${fr('2', '3')}${x}${mm(+d.root)}${x}${fr(nf(1 + l + l * l, 2), nf(1 + l, 2))}` : '', `${RT.taper[L()]}: λ = ${V2(l)}`, 'wing']);
+  if (!r.safe) b2.push(['Re', 're', nf(Math.round(r.reC / 1000) * 1000), fr(`${vr('V')} · ${cb}`, vr('ν')), fr(`${nf(r.vc, 1)} m/s${x}${nf(w.mac / 1000, 3)} m`, `1.46·10<sup>−5</sup> m²/s`), tt(`At the tip near stall: ${nf(Math.round(r.reTip / 1000) * 1000)}.`, `Stall yakınında uçta: ${nf(Math.round(r.reTip / 1000) * 1000)}.`), 'reynolds']);
   G.push(['gWing', b2]);
   const b3 = [], can = d.layout === 'canard';
-  b3.push([`${vr('W')}/${S_}`, RT.wl[L()], fmt(r.wl, 'gdm2'), fr(vr('m'), S_), fr(fmt(d.auw, 'g'), ar(w.S)), '', 'loading']);
-  b3.push(['WCL', RT.wcl[L()], nf(r.wcl, 1), fr(vr('m'), `${S_}<sup>1.5</sup>`), fr(kg, `(${nf(w.S / 1e6, 3)} m²)<sup>1.5</sup>`), r.safe ? '' : [r.wcl, 0, 18, ...Y.wcl, 1], 'loading']);
-  b3.push([vr('V', 's'), RT.vs[L()], fmt(r.vs, 'ms'), rt(fr(`2 ${vr('W')}`, `ρ ${vr('S', can && !r.safe ? 'eff' : '')} ${vr('C', 'Lmax')}`)), rt(fr(`2${x}${nf(W, 1)} N`, `1.225${x}${nf(r.Slift, 3)}${x}${V2(r.clmax)}`)) + ` = ${nf(r.vs, 1)} m/s`, r.safe ? T('sClm') : '', 'loading']);
-  if (!r.safe) b3.push([vr('L') + '/' + vr('D'), RT.ld[L()], nf(r.ld, 1), `${fr('1', '2')} ${rt(fr(`π ${vr('e')} AR`, vr('C', 'D0')))}`, `${fr('1', '2')} ${rt(fr(`π${x}${V2(r.e)}${x}${nf(w.AR, 1)}`, nf(r.cd0, 3)))}`, '', 'loading']);
-  if (r.safe) { if (+d.tmeas) b3.push([vr('T') + '/' + vr('W'), T('tw'), V2(d.tmeas / d.auw), fr(T('mThr'), T('mWt')), fr(fmt(+d.tmeas, 'g'), fmt(d.auw, 'g')), T('sTm'), 'power']); }
-  else if (r.p.T0) b3.push([vr('T') + '/' + vr('W'), T('tw'), V2(r.tw), fr(T('mThr'), T('mWt')), fr(fmt(r.p.T0 / GR * 1000, 'g'), fmt(d.auw, 'g')), [r.tw, 0, 2.4, ...Y.tw, 2], 'power']);
+  b3.push([`${vr('W')}/${S_}`, 'wl', fmt(r.wl, 'gdm2'), fr(vr('m'), S_), fr(fmt(d.auw, 'g'), ar(w.S)), '', 'loading']);
+  b3.push(['WCL', 'wcl', nf(r.wcl, 1), fr(vr('m'), `${S_}<sup>1.5</sup>`), fr(kg, `(${nf(w.S / 1e6, 3)} m²)<sup>1.5</sup>`), r.safe ? '' : [r.wcl, 0, 18, ...Y.wcl, 1], 'loading']);
+  b3.push([vr('V', 's'), 'vs', fmt(r.vs, 'ms'), rt(fr(`2 ${vr('W')}`, `ρ ${vr('S', can && !r.safe ? 'eff' : '')} ${vr('C', 'Lmax')}`)), rt(fr(`2${x}${nf(W, 1)} N`, `1.225${x}${nf(r.Slift, 3)}${x}${V2(r.clmax)}`)) + ` = ${nf(r.vs, 1)} m/s`, r.safe ? T('sClm') : '', 'loading']);
+  if (!r.safe) b3.push([vr('L') + '/' + vr('D'), 'ld', nf(r.ld, 1), `${fr('1', '2')} ${rt(fr(`π ${vr('e')} AR`, vr('C', 'D0')))}`, `${fr('1', '2')} ${rt(fr(`π${x}${V2(r.e)}${x}${nf(w.AR, 1)}`, nf(r.cd0, 3)))}`, '', 'loading']);
+  if (r.safe) { if (+d.tmeas) b3.push([vr('T') + '/' + vr('W'), 'thrw', V2(d.tmeas / d.auw), fr(T('mThr'), T('mWt')), fr(fmt(+d.tmeas, 'g'), fmt(d.auw, 'g')), T('sTm'), 'power']); }
+  else if (r.p.T0) b3.push([vr('T') + '/' + vr('W'), 'thrw', V2(r.tw), fr(T('mThr'), T('mWt')), fr(fmt(r.p.T0 / GR * 1000, 'g'), fmt(d.auw, 'g')), [r.tw, 0, 2.4, ...Y.tw, 2], 'power']);
   G.push(['rFly', b3]);
   const dc = s => S.lang === 'tr' ? s.replace(/1\.4·|4\.44|1\.19|1\.4(?= )|1\.43|1\.46|1\.225|<sup>1\.5/g, m => m.replace('.', ',')) : s;
-  return G.map(([t, rows]) => `<h3>${T(t)}</h3>` + rows.map(([sy, n, v, f, q, z, wk]) => {
+  return G.map(([t, rows]) => `<h3>${T(t)}</h3>` + rows.map(([sy, n, v, f, q, z]) => {
     let c = z ? `<p>${z}</p>` : '', out = '';
     if (Array.isArray(z)) { const [val, a, b, lo, hi, dd, u] = z, p = k => clamp((k - a) / (b - a) * 100, 0, 100), rv = +val.toFixed(dd), st = rv < lo - 1e-9 ? 'mLow' : rv > hi + 1e-9 ? (u === 'more' ? 'mMore' : 'mHigh') : 'mOk'; out = st === 'mOk' || st === 'mMore' ? '' : ' out'; const N = k => u === '%' ? nf(k, dd) : nf(k, dd); c = `<i class="rg"><u style="left:${p(lo)}%;width:${p(hi) - p(lo)}%"></u><s style="left:${p(val)}%"></s></i><p><b>${T(st)}</b>${T('mTyp')} ${u === '%' ? tt(`${N(lo)} to ${N(hi)}%`, `%${N(lo)}–${N(hi)}`) : `${N(lo)}${tt(' to ', '–')}${N(hi)}`}</p>`; }
-    return `<div class="eq${out}"><div class="ev"><span>${sy}</span><b>${v}</b><a href="#wiki-${wk}">${n}</a></div><div class="ef"><p>${dc(f)}</p>${q ? `<p>${q[0] === '~' ? dc(q.slice(1)) : '= ' + dc(q)}</p>` : ''}</div><div class="er">${c}</div></div>`;
+    return `<div class="eq${out}"><div class="ev"><span>${sy}</span><b>${v}</b><span class="nm">${tipName(n)} ${qm(n)}</span></div><div class="ef"><p>${dc(f)}</p>${q ? `<p>${q[0] === '~' ? dc(q.slice(1)) : '= ' + dc(q)}</p>` : ''}</div><div class="er">${c}</div></div>`;
   }).join('')).join('');
 }
 function numbers(d, r) {
@@ -231,15 +232,15 @@ function results() {
   const Y = typical(d, r), rg = ([a, b], k) => `${T('mTyp').toLocaleLowerCase(S.lang)} ${nf(a, k)}${tt(' to ', '–')}${nf(b, k)}`, conv = d.layout === 'conv';
   for (const e of document.querySelectorAll('.est-only')) e.hidden = S.safe;
   $('mathsSub').textContent = T(S.safe ? 'mathsSafe' : 'mathsSub'); $('balSub').textContent = T(S.safe ? 'balSafe' : 'balSub');
-  $('keys').innerHTML = `<div><span>${T('cg')}</span><b>${side(r.cg)}</b><span>${T(r.cg < 0 ? 'ahead' : 'behind')}</span><span class="pl">${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm0(r.cgB)}. ${partsLine(d, r)}</span></div>` + [
-    r.less ? (r.need != null ? [RT.tw[L()], fmt(Math.max(0, r.need), '°'), tt(`you have ${fmt(+d.washout, '°')}`, `sende ${fmt(+d.washout, '°')}`)] : [T('wload'), fmt(r.wl, 'gdm2', 0), '']) : [`${bar('V', conv ? 'h' : 'c')} ${T(conv ? 'kH' : 'kC')}`, nf(r.Vh, 2), rg(conv ? Y.vh : Y.vc, 2)],
-    [`${bar('V', 'v')} ${T('kV')}`, nf(r.Vv, 3), rg(Y.vv, 3)], [T('kSm'), fmt(d.sm, '%'), rg(Y.sm, 0)], [T('stall'), fmt(r.vs, 'ms'), '']
+  $('keys').innerHTML = `<div><span>${T('cg')} ${qm('cg')}</span><b>${side(r.cg)}</b><span>${T(r.cg < 0 ? 'ahead' : 'behind')}</span><span class="pl">${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm0(r.cgB)}. ${partsLine(d, r)}</span></div>` + [
+    r.less ? (r.need != null ? [RT.tw[L()] + ' ' + qm('tw'), fmt(Math.max(0, r.need), '°'), tt(`you have ${fmt(+d.washout, '°')}`, `sende ${fmt(+d.washout, '°')}`)] : [T('wload') + ' ' + qm('wl'), fmt(r.wl, 'gdm2', 0), '']) : [`${bar('V', conv ? 'h' : 'c')} ${T(conv ? 'kH' : 'kC')} ${qm(conv ? 'vh' : 'ch')}`, nf(r.Vh, 2), rg(conv ? Y.vh : Y.vc, 2)],
+    [`${bar('V', 'v')} ${T('kV')} ${qm('vv')}`, nf(r.Vv, 3), rg(Y.vv, 3)], [T('kSm') + ' ' + qm('sm'), fmt(d.sm, '%'), rg(Y.sm, 0)], [T('stall') + ' ' + qm('vs'), fmt(r.vs, 'ms'), '']
   ].map(([k, v, z]) => `<div><span>${k}</span><b>${v}</b><span>${z}</span></div>`).join('');
   $('verdict').textContent = verdict(d, r, notes);
   $('scores').innerHTML = [['sEasy', 'easy'], ['sStab', 'stab'], ['sAgile', 'agile'], ['sSlow', 'slow'], ['sSpeed', 'speed'], ['sGlide', 'glide'], ['sWind', 'wind']].map(([t, k]) => `<div class="sc"><span>${T(t)}</span><i><u style="width:${r.s[k]}%"></u></i><b>${nf(r.s[k] / 10)}</b></div>`).join('');
   $('notes').innerHTML = notes.map((n, i) => { const [a, b] = NOTE[n.id][L()](n.v, ...H); return `<div class="note ${n.sev}"><em>${T({ bad: 'nBad', warn: 'nWarn', info: 'nInfo', good: 'nGood' }[n.sev])}</em><div><strong>${a}</strong><p>${b}${n.wiki ? ` <a href="#wiki-${n.wiki}">${T('more')}</a>` : ''}</p></div>${n.fix ? `<button type="button" data-fix="${i}">${T('fix')}</button>` : ''}</div>`; }).join('');
   $('maths').innerHTML = maths(d, r);
-  $('numbers').innerHTML = numbers(d, r).map(([g, rows]) => `<section><h3>${T(g)}</h3><dl>${rows.filter(Boolean).map(([k, v]) => `<div><dt>${RT[k][L()]}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`).join('');
+  $('numbers').innerHTML = numbers(d, r).map(([g, rows]) => `<section><h3>${T(g)}</h3><dl>${rows.filter(Boolean).map(([k, v]) => `<div><dt>${RT[k][L()]} ${qm(k)}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`).join('');
   bal(); stage(); persist();
 }
 $('notes').addEventListener('click', e => { const i = e.target.dataset.fix; if (i != null) apply(S.notes[i].fix && (d => { S.notes[i].fix(d); }), 1); });
@@ -248,7 +249,7 @@ function bal() {
   const box = $('bal'), q = kk('g').f, qq = kk('mm').f, act = document.activeElement;
   if (!box.firstChild || box.dataset.l !== S.lang + S.units + S.safe) {
     box.dataset.l = S.lang + S.units + S.safe;
-    box.innerHTML = `<table><thead><tr><th>${T('part')}</th><th>${T('mass')} (${kk('g').u})</th><th>${T('position')} (${kk('mm').u})</th></tr></thead><tbody>${PARTS.map(k => `<tr><td>${T(k)}</td>${['m', 'x'].map(p => `<td><input type="number" step="any" id="b-${k}-${p}" data-p="${k}" data-w="${p}" aria-label="${T(k)}, ${T(p === 'm' ? 'mass' : 'position')}"></td>`).join('')}</tr>`).join('')}</tbody></table><p id="balmsg"></p><button type="button" id="balreset">${T('resetBal')}</button>`;
+    box.innerHTML = `<table><thead><tr><th>${T('part')}</th><th>${T('mass')} (${kk('g').u}) ${qm('bmass')}</th><th>${T('position')} (${kk('mm').u}) ${qm('bpos')}</th></tr></thead><tbody>${PARTS.map(k => `<tr><td>${T(k)}</td>${['m', 'x'].map(p => `<td><input type="number" step="any" id="b-${k}-${p}" data-p="${k}" data-w="${p}" aria-label="${T(k)}, ${T(p === 'm' ? 'mass' : 'position')}"></td>`).join('')}</tr>`).join('')}</tbody></table><p id="balmsg"></p><button type="button" id="balreset">${T('resetBal')}</button>`;
   }
   for (const p of R.parts) for (const w of ['m', 'x']) { const i = $(`b-${p.k}-${w}`); if (i !== act) i.value = S.safe && !(w === 'm' ? p.um : p.ux) ? '' : num((w === 'm' ? p.m * q : p.x * qq).toFixed(imp() ? 1 : 0)); i.classList.toggle('est', !(w === 'm' ? p.um : p.ux)); }
   if (S.safe) {
@@ -303,12 +304,12 @@ $('save').addEventListener('click', e => {
 /* ---- calculators ---- */
 function calcs() {
   $('calcNote').innerHTML = S.safe ? `${T('calcSafe')} <button type="button" id="calcAll">${T('calcAll')}</button>` : '';
-  $('calcs').innerHTML = CALCS.filter(c => !S.safe || !c.est).map(c => `<section class="calc" data-c="${c.id}"><h2>${c.t[L()]}</h2><p>${c.d[L()]}</p>${c.in.map(([k, a, b, u, v]) => { const { u: un, f } = kk(u); return `<div class="fld"><label for="c-${c.id}-${k}">${tt(a, b)}</label><div class="n"><input type="number" step="any" id="c-${c.id}-${k}" value="${num((S.calc[c.id + k] ?? v) * f)}"><span>${un}</span></div></div>`; }).join('')}<dl aria-live="polite"></dl></section>`).join('');
+  $('calcs').innerHTML = CALCS.filter(c => !S.safe || !c.est).map(c => `<section class="calc" data-c="${c.id}"><h2>${c.t[L()]}</h2><p>${c.d[L()]}</p>${c.in.map(([k, a, b, u, v], i) => { const { u: un, f } = kk(u); return `<div class="fld"><div class="lb"><label for="c-${c.id}-${k}">${tt(a, b)}</label>${qm(CALC_TIPS[c.id][0][i])}</div><div class="n"><input type="number" step="any" id="c-${c.id}-${k}" value="${num((S.calc[c.id + k] ?? v) * f)}"><span>${un}</span></div></div>`; }).join('')}<dl aria-live="polite"></dl></section>`).join('');
   CALCS.filter(c => !S.safe || !c.est).forEach(runCalc);
 }
 function runCalc(c) {
   const v = {}; let ok = true; for (const [k, , , u, def] of c.in) { v[k] = S.calc[c.id + k] ?? def; const raw = $(`c-${c.id}-${k}`).value; if (raw === '' || !isFinite(+raw)) ok = false; }
-  const rows = c.run(v); document.querySelector(`[data-c=${c.id}] dl`).innerHTML = rows.map(([a, b, x, k, dec]) => `<div><dt>${tt(a, b)}</dt><dd>${ok && isFinite(x) ? fmt(x, k, dec) : '–'}</dd></div>`).join('');
+  const rows = c.run(v); document.querySelector(`[data-c=${c.id}] dl`).innerHTML = rows.map(([a, b, x, k, dec], i) => `<div><dt>${tt(a, b)} ${qm(CALC_TIPS[c.id][1][!SAFE || c.id !== 'batq' || i < 3 ? i : i + 1])}</dt><dd>${ok && isFinite(x) ? fmt(x, k, dec) : '–'}</dd></div>`).join('');
 }
 $('calcNote').addEventListener('click', e => { if (e.target.id === 'calcAll') setSafe(false); });
 $('calcs').addEventListener('input', e => { const [, id, k] = e.target.id.split('-'), c = CALCS.find(q => q.id === id), i = c.in.find(q => q[0] === k), v = parseFloat(e.target.value); if (isFinite(v)) S.calc[id + k] = v / kk(i[3]).f; runCalc(c); });
@@ -324,8 +325,38 @@ function wiki(id) {
   for (const t of $('p-wiki').querySelectorAll('.stack')) { const h = [...t.rows[0].cells].map(c => c.textContent); for (const r of [...t.rows].slice(1)) [...r.cells].forEach((c, j) => { c.dataset.l = h[j]; }); }
 }
 
+/* ---- "?" pop-up: hover shows it, a click or tap keeps it open ---- */
+let tipAt = null, tipPin = false, tipT, tipY = 0;
+function showTip(b, pin) {
+  clearTimeout(tipT); const k = b.dataset.tip, n = tipName(k), box = $('tip'), own = TIPS[k], w = FT[k]?.[4] || own[4]; if (pin) tipPin = true;
+  if (tipAt !== b) {
+    tipAt?.removeAttribute('aria-expanded'); tipAt = b; b.setAttribute('aria-expanded', 'true');
+    const fig = tipFig(k, S.d, n, L());
+    box.innerHTML = `<div class="th"><b>${n}</b><button type="button" class="tx" aria-label="${T('close')}">×</button></div>${fig ? fig + `<small>${T('tipEx')}</small>` : ''}${FT[k] ? `<p>${FT[k][2 + L()]}</p>` : ''}<p>${own[L()]}</p>${w ? `<a href="#wiki-${w}">${T('more')}</a>` : ''}`;
+    box.setAttribute('aria-label', n); box.hidden = false; box.scrollTop = 0;
+  }
+  box.classList.toggle('pin', tipPin);
+  if (innerWidth <= 760) { box.style.left = box.style.top = ''; return; }
+  const r = b.getBoundingClientRect(), W = box.offsetWidth; tipY = r.top; const H2 = box.offsetHeight, g = 10;
+  let x = r.right + g, y = r.top - 24; if (x + W > innerWidth - 8) { x = r.left + r.width / 2 - W / 2; y = r.bottom + g; if (y + H2 > innerHeight - 8) y = r.top - H2 - g; if (y < 8) { x = r.left - W - g; y = r.top - 24; } }
+  box.style.left = clamp(x, 8, Math.max(8, innerWidth - W - 8)) + 'px'; box.style.top = clamp(y, 8, Math.max(8, innerHeight - H2 - 8)) + 'px';
+}
+function hideTip(focus) { clearTimeout(tipT); const b = tipAt; if (!b) return; tipAt = null; tipPin = false; b.removeAttribute('aria-expanded'); $('tip').hidden = true; if (focus && b.isConnected) b.focus(); }
+const mark = e => e.target.closest?.('.qm');
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = mark(e); if (b && !tipPin) { clearTimeout(tipT); tipT = setTimeout(() => b.isConnected && showTip(b), 110); } else if (e.target.closest?.('#tip')) clearTimeout(tipT); });
+document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse' || tipPin || !(mark(e) || e.target.closest?.('#tip')) || e.relatedTarget?.closest?.('#tip')) return; clearTimeout(tipT); tipT = setTimeout(() => hideTip(), 220); });
+document.addEventListener('click', e => {
+  const b = mark(e);
+  if (b) { e.preventDefault(); if (tipAt === b && tipPin) hideTip(); else { tipPin = false; showTip(b, true); if (e.detail === 0) $('tip').focus(); } }
+  else if (e.target.closest('.tx')) hideTip(true); else if (e.target.closest('#tip a')) hideTip(); else if (tipAt && !e.target.closest('#tip')) hideTip();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && tipAt) hideTip(true); });
+addEventListener('scroll', e => { if (tipAt && innerWidth > 760 && e.target !== $('tip') && Math.abs(tipAt.getBoundingClientRect().top - tipY) > 30) hideTip(); }, true); /* only when the mark itself has moved away */
+addEventListener('resize', () => hideTip());
+
 /* ---- pages ---- */
 function route(first) {
+  hideTip();
   const h = location.hash.slice(1), p = h.startsWith('wiki') ? 'wiki' : h === 'calculators' ? h : 'designer';
   for (const q of ['designer', 'calculators', 'wiki']) { $('p-' + q).hidden = q !== p; const a = document.querySelector(`nav a[href="#${q}"]`); if (q === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (p === 'wiki') wiki(h.slice(5)); if (p === 'designer' && R) stage();
@@ -335,7 +366,7 @@ addEventListener('hashchange', route);
 function lang() {
   document.documentElement.lang = S.lang; for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.dataset.t);
   $('lang-en').setAttribute('aria-pressed', S.lang === 'en'); $('lang-tr').setAttribute('aria-pressed', S.lang === 'tr'); $('units').textContent = T(imp() ? 'imperial' : 'metric'); $('units').setAttribute('aria-label', `${T('units')}: ${T(imp() ? 'imperial' : 'metric')}`);
-  $('safe').checked = S.safe; form(); results(); saveBox(); calcs(); route(true);
+  $('safe').checked = S.safe; hideTip(); $('scq').innerHTML = qm('scores'); form(); results(); saveBox(); calcs(); route(true);
 }
 function setSafe(v) { S.safe = SAFE = v; $('safe').checked = v; form(); results(); calcs(); }
 $('safe').addEventListener('change', e => setSafe(e.target.checked));
