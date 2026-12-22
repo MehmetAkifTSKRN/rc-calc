@@ -10,7 +10,7 @@ const WIKI = [
 <ol>
 <li><b>Pick the arrangement.</b> For a first plane choose <i>Wing and tail</i>, a <i>Full fuselage</i> and a <i>Conventional</i> tail. Set the flying style to <i>Trainer</i>.</li>
 <li><b>Pick a wingspan</b> that fits your car and your material. 1000 to 1500 mm is comfortable to fly and to see.</li>
-<li><b>Press "Size everything for me".</b> Every other dimension follows from those choices.</li>
+<li><b>Press "Size everything for me".</b> It appears when you untick <i>Proven formulas only</i>. Every other dimension follows from those choices. Tick the box again afterwards to check the result with the cautious formulas.</li>
 <li><b>Read the advice list.</b> Red items must be fixed. Orange items are trade-offs you should know about.</li>
 <li><b>Check the weight.</b> Weigh your motor, battery, servos and receiver, then type them in the parts table. If the airframe share is under about 40%, plan for a heavier plane or a smaller battery.</li>
 <li><b>Draw it full size</b> on paper or foam board from the plan view and cut.</li>
@@ -23,7 +23,7 @@ tr: ['8 adımda ilk uçağını tasarla', `
 <ol>
 <li><b>Yerleşimi seç.</b> İlk uçak için <i>Kanat ve kuyruk</i>, <i>Tam gövde</i> ve <i>Klasik</i> kuyruk seç. Uçuş tarzını <i>Eğitim uçağı</i> yap.</li>
 <li><b>Kanat açıklığını seç.</b> Arabana ve malzemene sığmalı. 1000–1500 mm hem uçurması hem görmesi rahattır.</li>
-<li><b>"Tüm ölçüleri hesapla"ya bas.</b> Diğer ölçülerin hepsi bu seçimlerden çıkar.</li>
+<li><b>"Tüm ölçüleri hesapla"ya bas.</b> Bu düğme, <i>Yalnızca kanıtlanmış formüller</i> işaretini kaldırınca görünür. Diğer ölçülerin hepsi bu seçimlerden çıkar. Sonucu temkinli formüllerle kontrol etmek için işareti yeniden koy.</li>
 <li><b>Önerileri oku.</b> Kırmızılar düzeltilmelidir. Turuncular bilmen gereken ödünleşimlerdir.</li>
 <li><b>Ağırlığı kontrol et.</b> Motor, batarya, servo ve alıcıyı tart, parça tablosuna yaz. Yapıya kalan pay %40'ın altındaysa uçağı daha ağır planla ya da bataryayı küçült.</li>
 <li><b>Tam ölçekte çiz.</b> Üst plandaki ölçüleri kâğıda ya da fotobloğa aktar ve kes.</li>
@@ -605,7 +605,19 @@ tr: ['Sorunlar ve çözümleri', `
 <p>Her seferinde tek şeyi değiştir ve not al.</p>`] },
 
 { id: 'formulas', g: 'ref', en: ['Formulas and limits of this tool', `
-<h3>What it uses</h3>
+<h3>Two modes</h3>
+<p>With <b>Proven formulas only</b> ticked, the designer uses published formulas with cautious values and hides everything it would have to estimate.</p>
+<ul>
+<li>Areas, mean chord, tail volumes, V-tail split, wing loading: geometry and definitions.</li>
+<li>Neutral point with a tail: <code>x = x(c/4) + η × (1 + 2/AR) ÷ (1 + 2/ARh) × (1 − 4/(AR + 2)) × Vh × c</code>. This is formula 5 in MIT's <i>Basic Aircraft Design Rules</i>, multiplied by a tail efficiency η of 0.8, or 0.9 for a T-tail.</li>
+<li>Neutral point without a tail: the quarter point of the mean chord.</li>
+<li>Canard: average of both quarter chords weighted by area, with the canard counted 1.4 times. That factor is a cautious rule, not a textbook formula.</li>
+<li>Stall speed: <code>√(2W ÷ (ρ S CLmax))</code> with a CLmax you can set. It starts at 0.8 or lower, depending on the airfoil and layout, so the real plane should stall slower than shown.</li>
+<li>Twist: Panknin. Spiral stability: B from the MIT notes, using only the real dihedral.</li>
+<li>The nose length and fuselage do not move the CG target in this mode.</li>
+</ul>
+<p>Compared with rcplanes.online, the neutral point agreed within 1% of the mean chord on five planes with tails and was 2 to 3% further forward on four canards. Compared with a separate vortex-lattice solver it was usually 0 to 20% further forward, which is the safe side. On flying wings it was up to 1.3% behind, so keep at least a 5% margin there.</p>
+<h3>What the detailed mode uses</h3>
 <ul>
 <li>Wing and tail areas, mean chord and quarter-chord point: exact for straight-edged panels.</li>
 <li>Lift slope: Helmbold and DATCOM formula, valid from deltas to gliders.</li>
@@ -627,7 +639,19 @@ tr: ['Sorunlar ve çözümleri', `
 <h3>What it does not do</h3>
 <p>It does not check structural strength, flutter, biplanes, helicopters or multirotors. For a deeper look, take these sizes into XFLR5, which is free.</p>`],
 tr: ['Formüller ve aracın sınırları', `
-<h3>Ne kullanıyor?</h3>
+<h3>İki mod</h3>
+<p><b>Yalnızca kanıtlanmış formüller</b> işaretliyken tasarımcı yayımlanmış formülleri temkinli değerlerle kullanır, tahmin etmesi gereken her şeyi gizler.</p>
+<ul>
+<li>Alanlar, ortalama veter, kuyruk hacimleri, V kuyruk karşılığı, kanat yüklemesi: geometri ve tanım.</li>
+<li>Kuyruklu uçakta nötr nokta: <code>x = x(c/4) + η × (1 + 2/AR) ÷ (1 + 2/ARh) × (1 − 4/(AR + 2)) × Vh × c</code>. Bu, MIT'nin <i>Basic Aircraft Design Rules</i> notlarındaki 5 numaralı formülün kuyruk verimi η ile çarpılmış halidir: 0,8, T kuyrukta 0,9.</li>
+<li>Kuyruksuz uçakta nötr nokta: ortalama veterin çeyrek noktası.</li>
+<li>Kanard: iki çeyrek veterin alanla ağırlıklı ortalaması; kanard 1,4 kat sayılır. Bu katsayı temkinli bir kuraldır, ders kitabı formülü değildir.</li>
+<li>Stall hızı: <code>√(2W ÷ (ρ S CLmax))</code>. CLmax değerini değiştirebilirsin. Profile ve yerleşime göre 0,8 veya altından başlar; gerçek uçak gösterilenden daha yavaş stall olmalıdır.</li>
+<li>Burulma: Panknin. Spiral kararlılık: MIT notlarındaki B, yalnızca gerçek dihedralle.</li>
+<li>Bu modda burun uzunluğu ve gövde CG hedefini değiştirmez.</li>
+</ul>
+<p>Nötr nokta, rcplanes.online ile beş kuyruklu uçakta ortalama veterin %1'i içinde uyuştu, dört kanardda %2–3 daha önde çıktı. Ayrı bir girdap kafesi çözücüsüne göre genellikle %0–20 daha öndeydi; bu güvenli yöndür. Uçan kanatlarda en çok %1,3 gerideydi; bu yüzden orada en az %5 pay bırak.</p>
+<h3>Ayrıntılı mod ne kullanıyor?</h3>
 <ul>
 <li>Kanat ve kuyruk alanı, ortalama veter, çeyrek veter noktası: düz kenarlı paneller için kesindir.</li>
 <li>Kaldırma eğimi: Helmbold ve DATCOM formülü; deltadan planöre geçerlidir.</li>

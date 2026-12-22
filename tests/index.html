@@ -8,13 +8,14 @@
 <script>
 setTimeout(() => {
   const L = [...['conv', 't', 'cross', 'h', 'v', 'inv'].flatMap(tail => ['std', 'pod', 'twin'].map(body => ({ layout: 'conv', tail, body }))), { layout: 'wing' }, { layout: 'delta' }, { layout: 'canard' }].filter(o => !(o.tail === 'v' && o.body === 'twin'));
-  const E = {}, all = [];
+  const E = {}, all = [], cau = [];
   for (const o of L) for (const m of ['trainer', 'sport', 'glider', 'warbird', 'mapper']) {
     const d = autosize(m, o.layout === 'delta' ? 800 : 1400, o), r = analyse(d), S = vlmSurfs(d);
     if (o.layout === 'canard') for (const s of S) if (s.id === 'tail') { s.a[2] = s.b[2] = 50; } /* keep the wake off the wing panels */
-    const e = (r.np + r.dxf - vlmNP(S, r.w.S, r.w.mac, r.cg, 4, 12).np) / r.w.mac * 100; (E[o.layout === 'conv' ? 'tail: ' + OPT.tail[o.tail][0] : OPT.layout[o.layout][0]] ??= []).push(e); all.push(e);
+    const v = vlmNP(S, r.w.S, r.w.mac, r.cg, 4, 12).np, e = (r.np + r.dxf - v) / r.w.mac * 100, c = (proven(d).np - v) / r.w.mac * 100;
+    (E[o.layout === 'conv' ? 'tail: ' + OPT.tail[o.tail][0] : OPT.layout[o.layout][0]] ??= []).push([e, c]); all.push(e); cau.push(c);
   }
-  document.getElementById('t').innerHTML = '<tr><th>Type<th>Designs<th>Lowest<th>Highest</tr>' + Object.entries(E).map(([k, a]) => `<tr><td>${k}<td>${a.length}<td>${Math.min(...a).toFixed(1)}<td>${Math.max(...a).toFixed(1)}</tr>`).join('');
-  document.getElementById('s').textContent = `${all.length} designs, rms difference ${Math.sqrt(all.reduce((s, x) => s + x * x, 0) / all.length).toFixed(1)}%.`;
+  document.getElementById('t').innerHTML = '<tr><th>Type<th>Designs<th>Detailed<th>Proven formulas only</tr>' + Object.entries(E).map(([k, a]) => `<tr><td>${k}<td>${a.length}${[0, 1].map(i => `<td>${Math.min(...a.map(q => q[i])).toFixed(1)} to ${Math.max(...a.map(q => q[i])).toFixed(1)}`).join('')}</tr>`).join('');
+  document.getElementById('s').textContent = `${all.length} designs. Detailed: rms difference ${Math.sqrt(all.reduce((s, x) => s + x * x, 0) / all.length).toFixed(1)}%. Proven formulas only: ${Math.min(...cau).toFixed(1)} to ${Math.max(...cau).toFixed(1)}%.`;
 }, 30);
 </script></html>

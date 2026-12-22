@@ -16,7 +16,8 @@ button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:6
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
 input[type=number],input[type=text],input[type=search],select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
 input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--red)}
-.ptop .row{gap:6px}.ptop button{padding:8px 11px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ptop .row{gap:6px}.ptop button{padding:8px 11px}.safe{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 14px;margin:0 0 14px;border:2px solid var(--deep);border-radius:6px;background:var(--soft);cursor:pointer}.safe input{width:24px;height:24px;margin:1px 0 0;accent-color:var(--red)}.safe b{display:block;font-size:17px;line-height:1.3}.safe span span{color:var(--mut);font-size:15px;line-height:1.35;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:none;min-height:42px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 .seg :focus-visible{outline-offset:-3px;box-shadow:none}
@@ -58,7 +59,7 @@ summary::-webkit-details-marker{display:none}summary::after{content:"+";font-wei
 .cg{fill:#fff;stroke:#111;stroke-width:2}.cgq{fill:#111}#s2d .np{fill:#fff;stroke:#0a2c4c;stroke-width:2}
 #keys{display:grid;grid-template-columns:1.35fr repeat(4,1fr);background:var(--deep);color:#fff}
 #keys div{padding:14px 18px;border-left:1px solid #ffffff2e}#keys div:first-child{border:0;background:var(--yel);color:#14212c}
-#keys span{display:block;font-size:14px;line-height:1.25}#keys b{display:block;white-space:nowrap;font:700 30px/1.15 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+#keys span{display:block;font-size:14px;line-height:1.25}#keys .pl{margin-top:6px;font-weight:600}#keys b{display:block;white-space:nowrap;font:700 30px/1.15 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .pad{padding:0 clamp(16px,3vw,40px) 48px;max-width:1080px}.pad>h2:first-child{margin-top:30px}
 .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 40px}#verdict{font-size:18px;line-height:1.55;max-width:60ch}
 .sc{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin-bottom:9px;line-height:1.2}.sc i{height:12px;background:var(--soft);border:1px solid var(--line);border-radius:3px;overflow:hidden}.sc i u{display:block;height:100%;background:light-dark(#1d6fb0,#6db8ea)}.sc b{text-align:right;font-variant-numeric:tabular-nums}

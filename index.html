@@ -24,6 +24,7 @@
     <div class="ptop">
       <h1 data-t="h1">Design your own RC plane</h1>
       <p data-t="intro"></p>
+      <label class="safe"><input type="checkbox" id="safe" checked><span><b data-t="safeT">Proven formulas only</b><span data-t="safeD"></span></span></label>
       <div class="row">
         <div class="seg" role="group" id="detail"><button id="det-0" type="button" data-t="simple">Basic</button><button id="det-1" type="button" data-t="full">All options</button></div>
         <button id="undo" type="button" class="ghost" data-t="undo">Undo</button><button id="redo" type="button" class="ghost" data-t="redo">Redo</button>
@@ -39,13 +40,13 @@
     </div>
     <div id="keys"></div>
     <div class="pad">
-      <h2 data-t="maths">The maths</h2><p class="sub" data-t="mathsSub"></p>
+      <h2 data-t="maths">The maths</h2><p class="sub" id="mathsSub"></p>
       <div id="maths"></div>
-      <h2 data-t="how">How it will fly</h2>
-      <div class="two"><p id="verdict"></p><div id="scores"></div></div>
+      <h2 class="est-only" data-t="how">How it will fly</h2>
+      <div class="two est-only"><p id="verdict"></p><div id="scores"></div></div>
       <h2 data-t="notes">Advice for this design</h2>
       <div id="notes"></div>
-      <h2 data-t="bal"></h2><p class="sub" data-t="balSub"></p>
+      <h2 data-t="bal"></h2><p class="sub" id="balSub"></p>
       <div id="bal"></div>
       <h2 data-t="numbers"></h2>
       <div id="numbers"></div>
@@ -54,7 +55,7 @@
     </div>
   </section>
 </main>
-<main id="p-calculators" class="page" hidden><h1 data-t="calcH"></h1><p class="sub" data-t="calcSub"></p><div id="calcs"></div></main>
+<main id="p-calculators" class="page" hidden><h1 data-t="calcH"></h1><p class="sub" data-t="calcSub"></p><p id="calcNote"></p><div id="calcs"></div></main>
 <main id="p-wiki" class="page" hidden></main>
 <footer><p data-t="foot"></p></footer>
 <div id="toast" role="status" aria-live="polite"></div>

@@ -223,11 +223,11 @@ function drawSide(d, r, W, H, f, T, names) {
   for (const [a, b, c0, c1] of P) o += Math.abs(a[2] - b[2]) > 1 ? `<polygon class="w" points="${pts([[X(a[0]), Z(a[2])], [X(b[0]), Z(b[2])], [X(b[0] + c1), Z(b[2])], [X(a[0] + c0), Z(a[2])]])}"/>` : `<rect class="w" x="${X(a[0])}" y="${Z(a[2]) - 2}" width="${c0 * s}" height="4" rx="2"/>`;
   const af = AIRFOILS[d.airfoil], us = Array.from({ length: 25 }, (_, i) => (i / 24) ** 1.6), z0 = wingZ(d, 0), sec = (c, x, z, t) => [...us.map(u => [u, 1]), ...us.slice().reverse().map(u => [u, -1])].map(([u, k]) => [X(x + u * c), Z(z + (camber(af, u) + k * thick(af, u) + (u - .25) * Math.sin(t * RAD)) * c)]);
   o += `<polygon class="w t" points="${pts(sec(d.tip, d.sweep, wingZ(d, d.span / 2), d.washout))}"/><polygon class="w s" points="${pts(sec(d.root, 0, z0, 0))}"/>`;
-  for (const p of r.parts) if (['motor', 'esc', 'battery', 'radio', 'payload'].includes(p.k) && p.m > 0) { const w = Math.max(9, Math.cbrt(p.m) * 7 * s), h = w * .62; o += `<rect class="part ${p.k}" x="${X(p.x) - w / 2}" y="${Z(0) - h / 2}" width="${w}" height="${h}" rx="2"/>`; }
+  for (const p of r.parts) if (['motor', 'esc', 'battery', 'radio', 'payload'].includes(p.k) && p.m > 0 && (!r.safe || p.um && p.ux)) { const w = Math.max(9, Math.cbrt(p.m) * 7 * s), h = w * .62; o += `<rect class="part ${p.k}" x="${X(p.x) - w / 2}" y="${Z(0) - h / 2}" width="${w}" height="${h}" rx="2"/>`; }
   for (const [x, , z] of propSpots(d).slice(0, 1)) { const q = (d.pmode === 'manual' ? d.span * .06 : d.pdia * 12.7); o += `<line class="prop" x1="${X(x)}" x2="${X(x)}" y1="${Z(z + q)}" y2="${Z(z - q)}"/>`; }
   if (+d.gear && d.layout === 'conv') o += `<circle class="wheel" cx="${X(d.root * .1)}" cy="${Z(-d.fh / 2 - d.span * .06)}" r="${d.span * .028 * s}"/>`;
   const yb = Z(zb) + 14; o += `<path class="cgl" d="M${X(r.cg)} ${Z(0)}V${yb}"/><path class="npl" d="M${X(r.np)} ${Z(0)}V${yb}"/><circle class="cg" cx="${X(r.cg)}" cy="${Z(0)}" r="6"/><circle class="np" cx="${X(r.np)}" cy="${Z(0)}" r="4"/>` + lab(X(r.cg) - 4, yb + 14, 'CG ' + f(r.cg), 'end', 'b') + lab(X(r.np) + 4, yb + 14, 'NP ' + f(r.np));
-  const bt = r.parts[2]; if (bt.m) o += `<path class="dat" d="M${X(bt.x)} ${Z(0)}V${H - 30}"/>` + lab(clamp(X(bt.x), 60, W - 80), H - 14, `${names.battery} ${f(bt.x)}`, 'middle');
+  const bt = r.parts[2]; if (bt.m && (!r.safe || bt.um && bt.ux)) o += `<path class="dat" d="M${X(bt.x)} ${Z(0)}V${H - 30}"/>` + lab(clamp(X(bt.x), 60, W - 80), H - 14, `${names.battery} ${f(bt.x)}`, 'middle');
   o += dimLine(X(-d.nose), 24, X(-d.nose + r.len), 24) + lab(X(-d.nose + r.len / 2), 18, f(r.len), 'middle', 'b');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T}">${o}</svg>`;
 }

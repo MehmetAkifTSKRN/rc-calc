@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KEY = 'rcplane.v1';
 let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { store = {}; }
-const S = { d: null, lang: 'en', units: 'm', full: false, tab: '3d', open: { gLay: true, gAuto: true }, saved: [], name: '', calc: {}, q: '' };
+const S = { d: null, lang: 'en', units: 'm', full: false, tab: '3d', open: { gLay: true, gAuto: true }, saved: [], name: '', calc: {}, q: '', safe: true };
 let back = [], fwd = [], R = null, view3 = null, lastPush = '';
 
 /* ---- language, numbers and units ---- */
@@ -28,12 +28,13 @@ const half = d => d.span / 2, F = {
   vlen: ['mm', 40, d => d.span * .4, 5], vroot: ['mm', 20, d => d.span * .25, 5], vtip: ['mm', 10, d => d.span * .25, 5], vsweep: ['mm', 0, d => d.span * .15, 5], vang: ['°', 15, 65, 1],
   boomd: ['mm', 3, 60, 1], boomgap: ['mm', 60, d => d.hspan, 5], podx: ['mm', d => d.root * .6, d => Math.max(d.root * 2, d.tailx * .9), 5],
   nose: ['mm', 0, d => d.span * .6, 5], fw: ['mm', 15, d => d.span * .2, 5], fh: ['mm', 15, d => d.span * .25, 5], auw: ['g', 30, d => Math.max(3000, d.auw * 2.5), 10], sm: ['%', 0, 25, 1],
+  clm: ['', .3, 2, .05], tmeas: ['g', 0, d => Math.max(2000, d.auw * 2), 10],
   cells: ['S', 1, 12, 1], cap: ['mAh', 100, 16000, 50], kv: ['kv', 80, 6000, 10], pdia: ['in', 2, 24, .5], ppitch: ['in', 1, 16, .5], thrust: ['g', 50, 12000, 10], vex: ['kmh', 30, 400, 5],
   ailS: ['%', 0, 95, 1], ailC: ['%', 10, 45, 1], elC: ['%', 15, 60, 1], rudC: ['%', 15, 70, 1]
 };
 const SEL = ['layout', 'tail', 'fin', 'wpos', 'body', 'pmode', 'mount', 'motors', 'flaps', 'gear', 'kink', 'airfoil'];
 const bound = (f, i, d) => typeof f[i] === 'function' ? Math.round(f[i](d)) : f[i];
-const sane = (k, v) => { const f = F[k], lo = typeof f[1] === 'function' ? 10 : f[1], hi = f[0] === 'mm' ? 10000 : k === 'auw' || k === 'thrust' ? 60000 : f[2]; return clamp(v, lo, hi); };
+const sane = (k, v) => { const f = F[k], lo = typeof f[1] === 'function' ? 10 : f[1], hi = f[0] === 'mm' ? 10000 : k === 'auw' || k === 'thrust' || k === 'tmeas' ? 60000 : f[2]; return clamp(v, lo, hi); };
 
 const base = autosize('trainer', 1400);
 /* names used by older saved designs */
@@ -47,11 +48,11 @@ function clean(o) {
   for (const k of SEL) if (k === 'kink') d.kink = !!+o.kink; else if (k === 'airfoil' ? AIRFOILS[o[k]] : OPT[k][o[k]]) d[k] = o[k];
   if (o.boomd == null) d.boomd = Math.max(5, Math.round(d.span * .008)); if (o.boomgap == null) d.boomgap = r5(d.hspan * .84);
   if (o.podx == null) d.podx = r5(d.root * (d.body === 'twin' ? 1.15 : 1.25));
-  fit(d);
+  fit(d); if (o.clm == null) d.clm = safeClm(d); if (o.tmeas == null) d.tmeas = 0;
   for (const k of PARTS) { const b = o.bal && o.bal[k]; if (b) { d.bal[k] = {}; for (const q of ['m', 'x']) if (typeof b[q] === 'number' && isFinite(b[q])) d.bal[k][q] = b[q]; if (!Object.keys(d.bal[k]).length) delete d.bal[k]; } }
   return d;
 }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ d: S.d, lang: S.lang, units: S.units, full: S.full, saved: S.saved, name: S.name })); return true; } catch { return false; } };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ d: S.d, lang: S.lang, units: S.units, full: S.full, safe: S.safe, saved: S.saved, name: S.name })); return true; } catch { return false; } };
 
 /* ---- changing the design ---- */
 function push(tag) { if (tag && tag === lastPush) return; lastPush = tag || ''; back.push(JSON.stringify(S.d)); if (back.length > 100) back.shift(); fwd = []; }
@@ -81,16 +82,16 @@ function choose(d, k, v) {
   if (d[k] === v) return;
   if (k === 'layout') return autosize(d.mission, v === 'delta' ? Math.min(900, d.span) : d.layout === 'delta' ? Math.max(d.span, 1200) : d.span, { layout: v, motors: d.motors, pmode: d.pmode });
   if (k === 'tail') swapTail(d, x => { x.tail = v; });
-  else if (k === 'body') { swapTail(d, x => { x.body = v; }); trimNose(d); }
+  else if (k === 'body') { swapTail(d, x => { x.body = v; }); if (!SAFE) trimNose(d); }
   else if (k === 'fin') { d.fin = v; sizeTail(d); }
-  else { d.mount = v; if (d.pmode === 'prop' && d.pdia > maxProp(d)) sizePower(d); trimNose(d); }
+  else { d.mount = v; if (d.pmode === 'prop' && d.pdia > maxProp(d)) sizePower(d); if (!SAFE) trimNose(d); }
 }
 function form() {
   const d = S.d, A = S.full, less = tailless(d), act = document.activeElement?.id, sc = $('panel').scrollTop;
   minis ??= { layout: Object.fromEntries(Object.keys(OPT.layout).map(k => [k, mini(autosize('sport', k === 'delta' ? 900 : 1200, { layout: k, tail: 'conv', body: 'std' }))])), body: Object.fromEntries(Object.keys(OPT.body).map(k => [k, mini(autosize('sport', 1200, { body: k, tail: 'conv', mount: k === 'twin' ? 'rear' : 'front' }))])) };
   const isV = isVee(d), conv = d.layout === 'conv', g = [];
   g.push(['gLay', pick('layout') + (conv ? pick('body') + pick('tail', d.body === 'twin' ? 'v' : '') : pick('fin')) + (d.pmode === 'none' ? '' : pick('mount'))]);
-  g.push(['gAuto', `<p class="sub" style="margin:0">${T('autoSub')}</p>${sel('mission')}${fld('span', { id: 'q-span' })}<button type="button" class="go" data-a="auto">${T('auto')}</button>`]);
+  if (!SAFE) g.push(['gAuto', `<p class="sub" style="margin:0">${T('autoSub')}</p>${sel('mission')}${fld('span', { id: 'q-span' })}<button type="button" class="go" data-a="auto">${T('auto')}</button>`]);
   g.push(['gWing', [fld('span'), fld('root'), fld('tip'), A || less || d.layout === 'canard' ? fld('sweep') : '', sel('airfoil'), less ? '' : fld('dihedral'), d.layout === 'conv' ? sel('wpos') : '', A || less ? fld('washout') : '', A && less ? fld('dihedral') : '', A ? sel('kink') : '', A && d.kink ? fld('kpos') + fld('kchord') + fld('ksweep') + fld('dih2') : ''].join('')]);
   if (d.layout === 'conv') g.push(['gTail', isV ? [fld('vlen'), fld('vroot'), fld('vtip'), fld('vang'), fld('tailx'), A ? fld('vsweep') : ''].join('') + btn('tail') : [fld('hspan'), fld('hroot'), A ? fld('htip') + fld('hsweep') : '', fld('tailx'), fld('fheight'), fld('froot'), A ? fld('ftip') + fld('fsweep') : ''].join('') + btn('tail')]);
   else {
@@ -98,8 +99,9 @@ function form() {
     g.push(['gFin', (d.fin === 'none' ? '' : fld('fheight') + fld('froot') + (A ? fld('ftip') + fld('fsweep') : '')) + btn('tail')]);
   }
   g.push(['gFuse', fld('nose') + fld('fw') + (A ? fld('fh') : '') + (conv && d.body !== 'std' ? fld('podx') + fld('boomd') + (d.body === 'twin' && !isV && d.tail !== 'h' ? fld('boomgap') : '') : '') + (A && conv ? sel('gear') : '')]);
-  g.push(['gWeight', fld('auw') + fld('sm')]);
-  g.push(['gPower', sel('pmode') + (d.pmode === 'none' ? '' : (d.pmode === 'prop' ? fld('pdia') + fld('ppitch') + fld('kv') : fld('thrust') + fld('vex')) + fld('cells') + fld('cap') + (A ? sel('motors') : '')) + (d.pmode === 'none' ? '' : btn('pow'))]);
+  g.push(['gWeight', fld('auw') + fld('sm') + (SAFE ? fld('clm') : '')]);
+  if (SAFE) { if (d.pmode === 'prop') g.push(['gProp', fld('tmeas') + fld('pdia')]); else g.push(['gProp', fld('tmeas')]); }
+  else g.push(['gPower', sel('pmode') + (d.pmode === 'none' ? '' : (d.pmode === 'prop' ? fld('pdia') + fld('ppitch') + fld('kv') : fld('thrust') + fld('vex')) + fld('cells') + fld('cap') + (A ? sel('motors') : '')) + (d.pmode === 'none' ? '' : btn('pow'))]);
   g.push(['gCtl', fld('ailS') + (A ? fld('ailC') : '') + (less ? '' : fld('elC')) + (d.layout === 'conv' && !isV ? fld('rudC') : '') + (A && !less ? sel('flaps') : '')]);
   $('form').innerHTML = g.map(([k, h]) => `<details id="${k}"${S.open[k] ? ' open' : ''}><summary>${T(k)}</summary><div class="in">${h}</div></details>`).join('');
   for (const e of $('form').querySelectorAll('details')) e.addEventListener('toggle', () => { S.open[e.id] = e.open; });
@@ -127,7 +129,7 @@ $('form').addEventListener('focusout', e => { if (e.target.dataset.k && e.target
 $('form').addEventListener('change', e => {
   const k = e.target.dataset.s; if (!k) return; const v = e.target.value;
   apply(d => {
-    d[k] = k === 'kink' ? v === '1' : v;
+    d[k] = k === 'kink' ? v === '1' : v; if (k === 'airfoil') d.clm = safeClm(d);
     if (k === 'kink' && d.kink) { d.kchord = Math.round(d.root * .95 / 5) * 5; d.ksweep = Math.round(d.sweep * d.kpos / 100 / 5) * 5; }
     if (k === 'pmode' && v === 'manual') { const p = R.p; d.thrust = Math.max(50, Math.round(p.T0 / GR * 100) * 10 || Math.round(d.auw * .8)); d.vex = Math.round(p.vp * 3.6) || 120; }
   });
@@ -142,7 +144,7 @@ $('form').addEventListener('click', e => {
 });
 
 /* ---- results ---- */
-const side = (v, long) => `${fmt(Math.abs(v), 'mm')}${long ? ' ' + T(v < 0 ? 'ahead' : 'behind') : ''}`;
+const mm0 = v => fmt(v, 'mm'), side = (v, long) => `${fmt(Math.abs(v), 'mm')}${long ? ' ' + T(v < 0 ? 'ahead' : 'behind') : ''}`;
 function verdict(d, r, notes) {
   const v = r.vs * 3.6, pick = (x, ...t) => { let i = 0; while (i < t.length && x >= t[i]) i++; return i; }, o = [];
   o.push(VERDICT.speed[pick(v, 16, 27, 38, 50)]);
@@ -156,6 +158,7 @@ function verdict(d, r, notes) {
 /* usual ranges for the current kind of plane */
 function typical(d, r) {
   const M = targets(d.mission, d.layout), gl = r.w.AR > 9;
+  if (r.safe) return { sm: r.smR, vh: [.3, .6], vc: [.3, .8], vv: [.02, .05] }; /* MIT design rules */
   return { sm: r.smR, vh: gl ? [.35, .55] : [.4, .7], vc: [.3, .8], vv: r.less ? [.01, .035] : gl ? [.015, .035] : [.022, .055], AR: [M.AR * .8, M.AR * 1.25], wcl: [M.wcl * .7, M.wcl * 1.3], tw: [M.tw * .72, M.tw * 1.4] };
 }
 /* the maths: one row per result = [symbol, name, value, formula, same formula with this plane's numbers, [value, min, max, low, high, decimals, unit] or text, wiki page] */
@@ -164,35 +167,41 @@ function maths(d, r) {
   const w = r.w, mm = v => fmt(v, 'mm'), ar = v => fmt(v / 1e4, 'dm2', 1), Y = typical(d, r), C = d.layout === 'conv', G = [], W = d.auw / 1000 * GR, x = ' × ', cb = bar('c'), S_ = vr('S'), one = !d.kink;
   const ss = C ? 'h' : 'c', Vb = bar('V', ss), kg = nf(d.auw / 1000, 2) + ' kg', V2 = v => nf(v, 2);
   const b1 = [];
-  if (!r.less) b1.push([Vb, RT[C ? 'vh' : 'ch'][L()], V2(r.Vh), fr(vr('S', ss) + ' · ' + vr('l', ss), S_ + ' · ' + cb), fr(ar(r.Sh) + x + mm(r.lh), ar(w.S) + x + mm(w.mac)), C ? [r.Vh, 0, 1.1, ...Y.vh, 2] : [r.Vh, 0, 1.2, ...Y.vc, 2], C ? 'htail' : 'canard']);
+  if (!r.less) b1.push([Vb, RT[C ? 'vh' : 'ch'][L()], V2(r.Vh), fr(vr('S', ss) + ' · ' + vr('l', ss), S_ + ' · ' + cb), fr(ar(r.Sh) + x + mm(r.lh), ar(w.S) + x + mm(w.mac)), C ? [r.Vh, 0, 1.1, ...Y.vh, 2, r.safe ? 'more' : ''] : [r.Vh, 0, 1.2, ...Y.vc, 2], C ? 'htail' : 'canard']);
   b1.push([bar('V', 'v'), RT.vv[L()], nf(r.Vv, 3), fr(vr('S', 'v') + ' · ' + vr('l', 'v'), S_ + ' · ' + vr('b')), fr(ar(r.Sv) + x + mm(r.lv), ar(w.S) + x + mm(d.span)), [r.Vv, 0, .09, ...Y.vv, 3], 'vtail']);
   if (r.isV) { const g = `${d.vang}°`; b1.push([`${vr('S', 'h')}, ${vr('S', 'v')}`, T('mSplit'), `${ar(r.Sh)}<br>${ar(r.Sv)}`, `${vr('S', 'h')} = ${vr('S', 'V')} cos²Γ<br>${vr('S', 'v')} = ${vr('S', 'V')} sin²Γ`, `${ar(r.St)}${x}cos² ${g}<br>= ${ar(r.St)}${x}sin² ${g}`, T('mSplitN'), 'vtails']); }
-  if (r.cratio) b1.push([vr('k'), T('mRatio'), V2(r.cratio), fr(`${vr('L', 'c')} / ${vr('S', 'c')}`, `${vr('L', 'w')} / ${S_}`), fr(`${nf(r.cshare * 100)}${tt('% of lift', '% kaldırma')} / ${ar(r.Sh)}`, `${nf(100 - r.cshare * 100)}% / ${ar(w.S)}`), [r.cratio, .5, 2.5, 1.1, 2, 2], 'canard']);
+  if (r.cratio && !r.safe) b1.push([vr('k'), T('mRatio'), V2(r.cratio), fr(`${vr('L', 'c')} / ${vr('S', 'c')}`, `${vr('L', 'w')} / ${S_}`), fr(`${nf(r.cshare * 100)}${tt('% of lift', '% kaldırma')} / ${ar(r.Sh)}`, `${nf(100 - r.cshare * 100)}% / ${ar(w.S)}`), [r.cratio, .5, 2.5, 1.1, 2, 2], 'canard']);
   if (r.need != null) { const cm = AIRFOILS[d.airfoil].cm; b1.push([vr('ε'), RT.tw[L()], fmt(Math.max(0, r.need), '°'), fr(`${vr('C', 'L')} · SM − ${vr('C', 'm')}`, `1.4·10<sup>−5</sup> · AR<sup>1.43</sup> · Λ`), fr(`${V2(r.clc)}${x}${V2(r.sm)} ${cm < 0 ? '+' : '−'} ${nf(Math.abs(cm), 4)}`, `1.4·10<sup>−5</sup>${x}${nf(w.AR, 1)}<sup>1.43</sup>${x}${nf(w.sw4, 1)}°`), tt(`You have ${fmt(+d.washout, '°')}.`, `Sende ${fmt(+d.washout, '°')} var.`), 'flyingwing']); }
+  if (r.safe) {
+    const eta = C ? nf(r.eta, 1) : '1.4', q = vr('S', 'c'), fa = 1 + 2 / w.AR, fb = 1 + 2 / (r.hAR || 1);
+    b1.push([vr('x', 'NP'), RT.np[L()], mm(r.np), r.less ? vr('x', 'c/4') : C ? `${vr('x', 'c/4')} + η ${fr('1 + 2/AR', `1 + 2/${vr('AR', 'h')}`)} (1 − ${fr('4', 'AR + 2')}) ${Vb} ${cb}` : fr(`${S_} ${vr('x', 'w')} + 1.4 ${q} ${vr('x', 'c')}`, `${S_} + 1.4 ${q}`), r.less ? '' : C ? `${mm(w.xac)} + ${eta}${x}${fr(V2(fa), V2(fb))}${x}${V2(Math.max(0, 1 - 4 / (w.AR + 2)))}${x}${V2(r.Vh)}${x}${mm(w.mac)}` : fr(`${ar(w.S)}${x}${mm(w.xac)} ${r.h.xac < 0 ? '−' : '+'} ${eta}${x}${ar(r.Sh)}${x}${mm(Math.abs(r.h.xac))}`, `${ar(w.S)} + ${eta}${x}${ar(r.Sh)}`), T(r.less ? 'sNpW' : C ? 'sNp' : 'sNpC'), 'formulas']);
+  } else {
   const xw = r.xw, kx = vr('k'), tb = r.less ? '' : `, ${kx} = ${vr('a', ss)}${C ? ' η' : ''} ${fr(vr('S', ss), S_)}${C ? ` (1 − ${fr('dε', 'dα')})` : ''} = ${V2(r.k)}`, aw = r.less || C ? r.aw : r.aw * (1 - r.de);
   b1.push([vr('x', 'NP'), RT.np[L()], mm(r.np), r.less ? `${vr('x', 'c/4')} + Δ${vr('x', 'ac')}` : fr(`${vr('a', 'w')} ${vr('x', 'w')} + ${kx} ${vr('x', ss)}`, `${vr('a', 'w')} + ${kx}`) + ` − Δ${vr('x', 'f')}`, (r.less ? `${mm(w.xac)} ${xw < w.xac ? '−' : '+'} ${mm(Math.abs(xw - w.xac))}` : fr(`${V2(aw)}${x}${mm(xw)} ${r.h.xac < 0 ? '−' : '+'} ${V2(r.k)}${x}${mm(Math.abs(r.h.xac))}`, `${V2(aw)} + ${V2(r.k)}`) + ` − ${mm(r.dxf)}`), (r.less ? '' : `${tt('with', 'burada')} ${tb.slice(2)}. `) + T('mNp'), 'cg']);
+  }
   b1.push([vr('x', 'CG'), RT.cg[L()], mm(r.cg), `${vr('x', 'NP')} − SM · ${cb}`, `${mm(r.np)} − ${V2(r.sm)}${x}${mm(w.mac)}`, `${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm(r.cgB)}.`, 'cg']);
   b1.push(['SM', FT.sm[L()], fmt(d.sm, '%'), fr(`${vr('x', 'NP')} − ${vr('x', 'CG')}`, cb), fr(`${mm(r.np)} − ${mm(r.cg)}`, mm(w.mac)), [d.sm, 0, 25, ...Y.sm, 0, '%'], 'cg']);
-  if (C) b1.push([fr('dε', 'dα'), T('mDown'), V2(r.de), `4.44 (${vr('K', 'A')} ${vr('K', 'λ')} ${vr('K', 'H')} ${rt('cos Λ')})<sup>1.19</sup>`, `~AR ${nf(w.AR, 1)}, λ ${V2(w.taper)}, ${vr('l', 'h')}/${vr('b')} ${V2(r.lh / d.span)}, Λ ${fmt(w.sw4, '°')}`, T('mDownN'), 'htail']);
-  if (!r.less && r.lv > 0) b1.push([vr('B'), T('mB'), nf(r.B, 1), `${fr(vr('l', 'v'), vr('b'))} · ${fr(vr('Γ', 'eff'), vr('C', 'L'))}`, `${fr(mm(r.lv), mm(d.span))}${x}${fr(fmt(r.eda, '°'), V2(r.clc))}`, `${T(r.B > 5 ? 'mBs' : r.B > 3 ? 'mBm' : 'mBu')}`, 'angles']);
+  if (C && !r.safe) b1.push([fr('dε', 'dα'), T('mDown'), V2(r.de), `4.44 (${vr('K', 'A')} ${vr('K', 'λ')} ${vr('K', 'H')} ${rt('cos Λ')})<sup>1.19</sup>`, `~AR ${nf(w.AR, 1)}, λ ${V2(w.taper)}, ${vr('l', 'h')}/${vr('b')} ${V2(r.lh / d.span)}, Λ ${fmt(w.sw4, '°')}`, T('mDownN'), 'htail']);
+  if (!r.less && r.lv > 0) b1.push([vr('B'), T('mB'), nf(r.B, 1), `${fr(vr('l', 'v'), vr('b'))} · ${fr(vr('Γ', r.safe ? '' : 'eff'), vr('C', 'L'))}`, `${fr(mm(r.lv), mm(d.span))}${x}${fr(fmt(r.eda, '°'), V2(r.clc))}`, `${T(r.B > 5 ? 'mBs' : r.B > 3 ? 'mBm' : 'mBu')}${r.safe ? ' ' + T('sCl') + nf(r.clc, 1) + '.' : ''}`, 'angles']);
   G.push(['mTail', b1]);
   const l = w.taper, b2 = [];
   b2.push([S_, RT.area[L()], ar(w.S), one ? `${vr('b')} · ${fr(`${vr('c', 'r')} + ${vr('c', 't')}`, '2')}` : tt('sum of the panels', 'panellerin toplamı'), one ? `${mm(d.span)}${x}${fr(`${mm(+d.root)} + ${mm(+d.tip)}`, '2')}` : '', '', 'wing']);
-  b2.push(['AR', RT.AR[L()], nf(w.AR, 1), fr(`${vr('b')}²`, S_), fr(`(${mm(d.span)})²`, ar(w.S)), [w.AR, 0, w.AR > 9 ? 22 : 11, ...Y.AR, 1], 'wing']);
+  b2.push(['AR', RT.AR[L()], nf(w.AR, 1), fr(`${vr('b')}²`, S_), fr(`(${mm(d.span)})²`, ar(w.S)), r.safe ? '' : [w.AR, 0, w.AR > 9 ? 22 : 11, ...Y.AR, 1], 'wing']);
   b2.push([cb, RT.mac[L()], mm(w.mac), one ? `${fr('2', '3')} ${vr('c', 'r')} ${fr('1 + λ + λ²', '1 + λ')}` : '∫' + vr('c') + '² dy / ∫' + vr('c') + ' dy', one ? `${fr('2', '3')}${x}${mm(+d.root)}${x}${fr(nf(1 + l + l * l, 2), nf(1 + l, 2))}` : '', `${RT.taper[L()]}: λ = ${V2(l)}`, 'wing']);
-  b2.push(['Re', RT.re[L()], nf(Math.round(r.reC / 1000) * 1000), fr(`${vr('V')} · ${cb}`, vr('ν')), fr(`${nf(r.vc, 1)} m/s${x}${nf(w.mac / 1000, 3)} m`, `1.46·10<sup>−5</sup> m²/s`), tt(`At the tip near stall: ${nf(Math.round(r.reTip / 1000) * 1000)}.`, `Stall yakınında uçta: ${nf(Math.round(r.reTip / 1000) * 1000)}.`), 'reynolds']);
+  if (!r.safe) b2.push(['Re', RT.re[L()], nf(Math.round(r.reC / 1000) * 1000), fr(`${vr('V')} · ${cb}`, vr('ν')), fr(`${nf(r.vc, 1)} m/s${x}${nf(w.mac / 1000, 3)} m`, `1.46·10<sup>−5</sup> m²/s`), tt(`At the tip near stall: ${nf(Math.round(r.reTip / 1000) * 1000)}.`, `Stall yakınında uçta: ${nf(Math.round(r.reTip / 1000) * 1000)}.`), 'reynolds']);
   G.push(['gWing', b2]);
   const b3 = [], can = d.layout === 'canard';
   b3.push([`${vr('W')}/${S_}`, RT.wl[L()], fmt(r.wl, 'gdm2'), fr(vr('m'), S_), fr(fmt(d.auw, 'g'), ar(w.S)), '', 'loading']);
-  b3.push(['WCL', RT.wcl[L()], nf(r.wcl, 1), fr(vr('m'), `${S_}<sup>1.5</sup>`), fr(kg, `(${nf(w.S / 1e6, 3)} m²)<sup>1.5</sup>`), [r.wcl, 0, 18, ...Y.wcl, 1], 'loading']);
-  b3.push([vr('V', 's'), RT.vs[L()], fmt(r.vs, 'ms'), rt(fr(`2 ${vr('W')}`, `ρ ${vr('S', can ? 'eff' : '')} ${vr('C', 'Lmax')}`)), rt(fr(`2${x}${nf(W, 1)} N`, `1.225${x}${nf(r.Slift, 3)}${x}${V2(r.clmax)}`)) + ` = ${nf(r.vs, 1)} m/s`, '', 'loading']);
-  b3.push([vr('L') + '/' + vr('D'), RT.ld[L()], nf(r.ld, 1), `${fr('1', '2')} ${rt(fr(`π ${vr('e')} AR`, vr('C', 'D0')))}`, `${fr('1', '2')} ${rt(fr(`π${x}${V2(r.e)}${x}${nf(w.AR, 1)}`, nf(r.cd0, 3)))}`, '', 'loading']);
-  if (r.p.T0) b3.push([vr('T') + '/' + vr('W'), T('tw'), V2(r.tw), fr(T('mThr'), T('mWt')), fr(fmt(r.p.T0 / GR * 1000, 'g'), fmt(d.auw, 'g')), [r.tw, 0, 2.4, ...Y.tw, 2], 'power']);
+  b3.push(['WCL', RT.wcl[L()], nf(r.wcl, 1), fr(vr('m'), `${S_}<sup>1.5</sup>`), fr(kg, `(${nf(w.S / 1e6, 3)} m²)<sup>1.5</sup>`), r.safe ? '' : [r.wcl, 0, 18, ...Y.wcl, 1], 'loading']);
+  b3.push([vr('V', 's'), RT.vs[L()], fmt(r.vs, 'ms'), rt(fr(`2 ${vr('W')}`, `ρ ${vr('S', can && !r.safe ? 'eff' : '')} ${vr('C', 'Lmax')}`)), rt(fr(`2${x}${nf(W, 1)} N`, `1.225${x}${nf(r.Slift, 3)}${x}${V2(r.clmax)}`)) + ` = ${nf(r.vs, 1)} m/s`, r.safe ? T('sClm') : '', 'loading']);
+  if (!r.safe) b3.push([vr('L') + '/' + vr('D'), RT.ld[L()], nf(r.ld, 1), `${fr('1', '2')} ${rt(fr(`π ${vr('e')} AR`, vr('C', 'D0')))}`, `${fr('1', '2')} ${rt(fr(`π${x}${V2(r.e)}${x}${nf(w.AR, 1)}`, nf(r.cd0, 3)))}`, '', 'loading']);
+  if (r.safe) { if (+d.tmeas) b3.push([vr('T') + '/' + vr('W'), T('tw'), V2(d.tmeas / d.auw), fr(T('mThr'), T('mWt')), fr(fmt(+d.tmeas, 'g'), fmt(d.auw, 'g')), T('sTm'), 'power']); }
+  else if (r.p.T0) b3.push([vr('T') + '/' + vr('W'), T('tw'), V2(r.tw), fr(T('mThr'), T('mWt')), fr(fmt(r.p.T0 / GR * 1000, 'g'), fmt(d.auw, 'g')), [r.tw, 0, 2.4, ...Y.tw, 2], 'power']);
   G.push(['rFly', b3]);
-  const dc = s => S.lang === 'tr' ? s.replace(/1\.4·|4\.44|1\.19|1\.43|1\.46|1\.225|<sup>1\.5/g, m => m.replace('.', ',')) : s;
+  const dc = s => S.lang === 'tr' ? s.replace(/1\.4·|4\.44|1\.19|1\.4(?= )|1\.43|1\.46|1\.225|<sup>1\.5/g, m => m.replace('.', ',')) : s;
   return G.map(([t, rows]) => `<h3>${T(t)}</h3>` + rows.map(([sy, n, v, f, q, z, wk]) => {
     let c = z ? `<p>${z}</p>` : '', out = '';
-    if (Array.isArray(z)) { const [val, a, b, lo, hi, dd, u] = z, p = k => clamp((k - a) / (b - a) * 100, 0, 100), st = val < lo - 1e-9 ? 'mLow' : val > hi + 1e-9 ? 'mHigh' : 'mOk'; out = st === 'mOk' ? '' : ' out'; const N = k => u === '%' ? nf(k, dd) : nf(k, dd); c = `<i class="rg"><u style="left:${p(lo)}%;width:${p(hi) - p(lo)}%"></u><s style="left:${p(val)}%"></s></i><p><b>${T(st)}</b>${T('mTyp')} ${u === '%' ? tt(`${N(lo)} to ${N(hi)}%`, `%${N(lo)}–${N(hi)}`) : `${N(lo)}${tt(' to ', '–')}${N(hi)}`}</p>`; }
+    if (Array.isArray(z)) { const [val, a, b, lo, hi, dd, u] = z, p = k => clamp((k - a) / (b - a) * 100, 0, 100), rv = +val.toFixed(dd), st = rv < lo - 1e-9 ? 'mLow' : rv > hi + 1e-9 ? (u === 'more' ? 'mMore' : 'mHigh') : 'mOk'; out = st === 'mOk' || st === 'mMore' ? '' : ' out'; const N = k => u === '%' ? nf(k, dd) : nf(k, dd); c = `<i class="rg"><u style="left:${p(lo)}%;width:${p(hi) - p(lo)}%"></u><s style="left:${p(val)}%"></s></i><p><b>${T(st)}</b>${T('mTyp')} ${u === '%' ? tt(`${N(lo)} to ${N(hi)}%`, `%${N(lo)}–${N(hi)}`) : `${N(lo)}${tt(' to ', '–')}${N(hi)}`}</p>`; }
     return `<div class="eq${out}"><div class="ev"><span>${sy}</span><b>${v}</b><a href="#wiki-${wk}">${n}</a></div><div class="ef"><p>${dc(f)}</p>${q ? `<p>${q[0] === '~' ? dc(q.slice(1)) : '= ' + dc(q)}</p>` : ''}</div><div class="er">${c}</div></div>`;
   }).join('')).join('');
 }
@@ -204,13 +213,25 @@ function numbers(d, r) {
   if (r.p.T0) G.push(['rPow', [['T', fmt(r.p.T0 / GR * 1000, 'g')], r.p.rpm && ['rpm', fmt(Math.round(r.p.rpm / 100) * 100, 'rpm')], ['I', nf(r.p.I, r.p.I < 10 ? 1 : 0) + ' A'], ['P', nf(r.p.Pe) + ' W'], ['wkg', nf(r.wkg) + ' W/kg'], ['esc', nf(Math.ceil(r.p.I * 1.3 / 5) * 5) + ' A'], ['c', nf(Math.ceil(r.crate * 1.3 / 5) * 5) + 'C'], ['tm', mn(r.tMix)], ['tc', mn(r.tCruise)]]]);
   const c = r.ail, el = d.elC / 100;
   G.push(['rRig', [d.layout === 'conv' && ['iw', fmt(r.iw, '°')], r.it != null && ['it', fmt(r.it, '°')], r.need != null && ['tw', fmt(Math.max(0, r.need), '°')], c && [r.less ? 'elv' : 'ail', `${mm(c.len)} × ${mm((c.ci + c.co) / 2)}`], r.h && [r.isV ? 'rv' : 'el', mm(r.isV ? (d.vroot + d.vtip) / 2 * el : (d.hroot + d.htip) / 2 * el)], d.layout === 'conv' && !r.isV && ['ru', mm((d.froot + d.ftip) / 2 * d.rudC / 100)], r.thr.ail && ['ta1', '± ' + mm(r.thr.ail)], r.thr.el && ['ta2', '± ' + mm(r.thr.el)], r.thr.rud && ['ta3', '± ' + mm(r.thr.rud)], ['servo', fmt(Math.max(.1, r.servo * 2), 'kgcm', 1)]]]);
+  if (r.safe) {
+    const keep = { rBal: ['cg', 'cgr', 'cgp', 'np', 'vh', 'ch', 'vv'], rFly: ['wl', 'wcl', 'vs'], rRig: ['tw', 'ail', 'elv', 'rv', 'el', 'ru'] };
+    return G.filter(([g]) => g === 'rGeo' || keep[g]).map(([g, rows]) => [g, keep[g] ? rows.filter(q => q && keep[g].includes(q[0])) : rows]);
+  }
   return G;
+}
+/* one line: where the listed parts really balance */
+function partsLine(d, r) {
+  if (r.safe && !r.typedAll) return T('sPartsNone');
+  const ok = r.cgReal >= r.cgA - .5 && r.cgReal <= r.cgB + .5;
+  return `${T(r.typed || Object.keys(d.bal).length ? 'yourParts' : 'estParts')} ${side(r.cgReal)}${r.cgReal < 0 ? ' ' + T('aheadS') : ''}: ${T(ok ? 'inR' : r.cgReal > r.cgB ? 'tailH' : 'noseH')}`;
 }
 function results() {
   const d = S.d, r = R = analyse(d), notes = advise(d, r); S.notes = notes;
   $('undo').disabled = !back.length; $('redo').disabled = !fwd.length;
   const Y = typical(d, r), rg = ([a, b], k) => `${T('mTyp').toLocaleLowerCase(S.lang)} ${nf(a, k)}${tt(' to ', '–')}${nf(b, k)}`, conv = d.layout === 'conv';
-  $('keys').innerHTML = `<div><span>${T('cg')}</span><b>${side(r.cg)}</b><span>${T(r.cg < 0 ? 'ahead' : 'behind')}</span></div>` + [
+  for (const e of document.querySelectorAll('.est-only')) e.hidden = S.safe;
+  $('mathsSub').textContent = T(S.safe ? 'mathsSafe' : 'mathsSub'); $('balSub').textContent = T(S.safe ? 'balSafe' : 'balSub');
+  $('keys').innerHTML = `<div><span>${T('cg')}</span><b>${side(r.cg)}</b><span>${T(r.cg < 0 ? 'ahead' : 'behind')}</span><span class="pl">${T('mSafe')} ${nf(r.cgA * kk('mm').f, kk('mm').d)}${tt(' to ', ' – ')}${mm0(r.cgB)}. ${partsLine(d, r)}</span></div>` + [
     r.less ? (r.need != null ? [RT.tw[L()], fmt(Math.max(0, r.need), '°'), tt(`you have ${fmt(+d.washout, '°')}`, `sende ${fmt(+d.washout, '°')}`)] : [T('wload'), fmt(r.wl, 'gdm2', 0), '']) : [`${bar('V', conv ? 'h' : 'c')} ${T(conv ? 'kH' : 'kC')}`, nf(r.Vh, 2), rg(conv ? Y.vh : Y.vc, 2)],
     [`${bar('V', 'v')} ${T('kV')}`, nf(r.Vv, 3), rg(Y.vv, 3)], [T('kSm'), fmt(d.sm, '%'), rg(Y.sm, 0)], [T('stall'), fmt(r.vs, 'ms'), '']
   ].map(([k, v, z]) => `<div><span>${k}</span><b>${v}</b><span>${z}</span></div>`).join('');
@@ -225,11 +246,16 @@ $('notes').addEventListener('click', e => { const i = e.target.dataset.fix; if (
 
 function bal() {
   const box = $('bal'), q = kk('g').f, qq = kk('mm').f, act = document.activeElement;
-  if (!box.firstChild || box.dataset.l !== S.lang + S.units) {
-    box.dataset.l = S.lang + S.units;
+  if (!box.firstChild || box.dataset.l !== S.lang + S.units + S.safe) {
+    box.dataset.l = S.lang + S.units + S.safe;
     box.innerHTML = `<table><thead><tr><th>${T('part')}</th><th>${T('mass')} (${kk('g').u})</th><th>${T('position')} (${kk('mm').u})</th></tr></thead><tbody>${PARTS.map(k => `<tr><td>${T(k)}</td>${['m', 'x'].map(p => `<td><input type="number" step="any" id="b-${k}-${p}" data-p="${k}" data-w="${p}" aria-label="${T(k)}, ${T(p === 'm' ? 'mass' : 'position')}"></td>`).join('')}</tr>`).join('')}</tbody></table><p id="balmsg"></p><button type="button" id="balreset">${T('resetBal')}</button>`;
   }
-  for (const p of R.parts) for (const w of ['m', 'x']) { const i = $(`b-${p.k}-${w}`); if (i !== act) i.value = num((w === 'm' ? p.m * q : p.x * qq).toFixed(imp() ? 1 : 0)); i.classList.toggle('est', !(w === 'm' ? p.um : p.ux)); }
+  for (const p of R.parts) for (const w of ['m', 'x']) { const i = $(`b-${p.k}-${w}`); if (i !== act) i.value = S.safe && !(w === 'm' ? p.um : p.ux) ? '' : num((w === 'm' ? p.m * q : p.x * qq).toFixed(imp() ? 1 : 0)); i.classList.toggle('est', !(w === 'm' ? p.um : p.ux)); }
+  if (S.safe) {
+    const miss = S.d.auw - R.typedM;
+    $('balmsg').innerHTML = !R.typed ? T('sBal0') : `<b>${tt('Total typed', 'Yazılan toplam')} ${fmt(R.typedM, 'g')}</b>. ` + (R.typedAll ? `${tt('These parts balance', 'Bu parçaların denge noktası')} <b>${side(R.cgReal, 1)}</b>${tt('. Safe range', '. Güvenli aralık')} ${nf(R.cgA * qq, kk('mm').d)}${tt(' to ', ' – ')}${mm0(R.cgB)}.` : miss > 0 ? tt(`${fmt(miss, 'g')} of the ready-to-fly weight is still missing, so the balance is not known yet.`, `Uçuşa hazır ağırlığın ${fmt(miss, 'g')} kadarı eksik; denge henüz bilinmiyor.`) : tt(`That is ${fmt(-miss, 'g')} more than the ready-to-fly weight. Correct one of them.`, `Bu, uçuşa hazır ağırlıktan ${fmt(-miss, 'g')} fazla. Birini düzelt.`));
+    return;
+  }
   const off = R.cgReal - R.cg, g = Math.abs(R.ballast);
   $('balmsg').innerHTML = `<b>${tt('Total', 'Toplam')} ${fmt(R.total, 'g')}</b>. ${tt('With the parts here it balances', 'Parçalar buradayken denge noktası')} <b>${side(R.cgReal, 1)}</b>${tt(', target', '; hedef')} ${fmt(R.cg, 'mm')}. ${Math.abs(off) < 2.5 ? tt('That is on target.', 'Hedefte.') : tt(`Add ${fmt(g, 'g')} at the ${R.ballastNose ? 'nose' : 'tail'}, or move the battery ${R.ballastNose ? 'forward' : 'back'}.`, `${R.ballastNose ? 'Burna' : 'Kuyruğa'} ${fmt(g, 'g')} ekle ya da bataryayı ${R.ballastNose ? 'öne' : 'geriye'} al.`)}`;
 }
@@ -258,7 +284,7 @@ const code = d => 'RCP1.' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))
 function decode(s) { try { return clean(JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/^RCP1\./, '').replace(/\s/g, '')))))); } catch { return null; } }
 function spec() {
   const d = S.d, k = Object.keys(F).filter(k => k !== 'thrust' && k !== 'vex' && $('f-' + k)), M = MISSION_T[d.mission][L()];
-  return `${S.name || T('untitled')} (${M})\n\n` + (d.layout === 'conv' ? ['layout', 'body', 'tail', 'mount', 'wpos', 'airfoil'] : ['layout', 'fin', 'mount', 'airfoil']).map(q => `${FT[q][L()]}: ${q === 'airfoil' ? AIRFOILS[d[q]].name : OPT[q][d[q]][L()]}`).join('\n') + '\n' + k.map(q => `${FT[q][L()]}: ${fmt(d[q], F[q][0])}`).join('\n') + numbers(d, R).map(([g, rows]) => `\n\n${T(g)}\n` + rows.filter(Boolean).map(([q, v]) => `${RT[q][L()]}: ${v}`).join('\n')).join('') + `\n\n${T('part')}\n` + R.parts.filter(p => p.m > .5).map(p => `${T(p.k)}: ${fmt(p.m, 'g')}, ${fmt(p.x, 'mm')}`).join('\n');
+  return `${S.name || T('untitled')} (${M})\n${T(S.safe ? 'specSafe' : 'specFull')}\n\n` + (d.layout === 'conv' ? ['layout', 'body', 'tail', 'mount', 'wpos', 'airfoil'] : ['layout', 'fin', 'mount', 'airfoil']).map(q => `${FT[q][L()]}: ${q === 'airfoil' ? AIRFOILS[d[q]].name : OPT[q][d[q]][L()]}`).join('\n') + '\n' + k.map(q => `${FT[q][L()]}: ${fmt(d[q], F[q][0])}`).join('\n') + numbers(d, R).map(([g, rows]) => `\n\n${T(g)}\n` + rows.filter(Boolean).map(([q, v]) => `${RT[q][L()]}: ${v}`).join('\n')).join('') + `\n\n${T('part')}\n` + R.parts.filter(p => p.m > .5 && (!S.safe || p.um && p.ux)).map(p => `${T(p.k)}: ${fmt(p.m, 'g')}, ${fmt(p.x, 'mm')}`).join('\n');
 }
 function saveBox() {
   $('save').innerHTML = `<div class="row"><input type="text" id="name" maxlength="60" aria-label="${T('name')}" placeholder="${T('name')}" value="${esc(S.name)}"><button type="button" class="go" data-v="save">${T('saveB')}</button><button type="button" data-v="spec">${T('copySpec')}</button><button type="button" data-v="code">${T('copyCode')}</button></div><ul>${S.saved.map((s, i) => `<li><b>${esc(s.name)}</b><span>${MISSION_T[s.d.mission][L()]}, ${fmt(s.d.span, 'mm')}</span><button type="button" data-v="load" data-i="${i}">${T('load')}</button><button type="button" data-v="del" data-i="${i}">${T('del')}</button></li>`).join('')}</ul><textarea id="code" aria-label="${T('paste')}" placeholder="${T('paste')}"></textarea><div class="row" style="margin-top:8px"><button type="button" data-v="paste">${T('load')}</button></div>`;
@@ -276,13 +302,15 @@ $('save').addEventListener('click', e => {
 
 /* ---- calculators ---- */
 function calcs() {
-  $('calcs').innerHTML = CALCS.map(c => `<section class="calc" data-c="${c.id}"><h2>${c.t[L()]}</h2><p>${c.d[L()]}</p>${c.in.map(([k, a, b, u, v]) => { const { u: un, f } = kk(u); return `<div class="fld"><label for="c-${c.id}-${k}">${tt(a, b)}</label><div class="n"><input type="number" step="any" id="c-${c.id}-${k}" value="${num((S.calc[c.id + k] ?? v) * f)}"><span>${un}</span></div></div>`; }).join('')}<dl aria-live="polite"></dl></section>`).join('');
-  CALCS.forEach(runCalc);
+  $('calcNote').innerHTML = S.safe ? `${T('calcSafe')} <button type="button" id="calcAll">${T('calcAll')}</button>` : '';
+  $('calcs').innerHTML = CALCS.filter(c => !S.safe || !c.est).map(c => `<section class="calc" data-c="${c.id}"><h2>${c.t[L()]}</h2><p>${c.d[L()]}</p>${c.in.map(([k, a, b, u, v]) => { const { u: un, f } = kk(u); return `<div class="fld"><label for="c-${c.id}-${k}">${tt(a, b)}</label><div class="n"><input type="number" step="any" id="c-${c.id}-${k}" value="${num((S.calc[c.id + k] ?? v) * f)}"><span>${un}</span></div></div>`; }).join('')}<dl aria-live="polite"></dl></section>`).join('');
+  CALCS.filter(c => !S.safe || !c.est).forEach(runCalc);
 }
 function runCalc(c) {
   const v = {}; let ok = true; for (const [k, , , u, def] of c.in) { v[k] = S.calc[c.id + k] ?? def; const raw = $(`c-${c.id}-${k}`).value; if (raw === '' || !isFinite(+raw)) ok = false; }
   const rows = c.run(v); document.querySelector(`[data-c=${c.id}] dl`).innerHTML = rows.map(([a, b, x, k, dec]) => `<div><dt>${tt(a, b)}</dt><dd>${ok && isFinite(x) ? fmt(x, k, dec) : '–'}</dd></div>`).join('');
 }
+$('calcNote').addEventListener('click', e => { if (e.target.id === 'calcAll') setSafe(false); });
 $('calcs').addEventListener('input', e => { const [, id, k] = e.target.id.split('-'), c = CALCS.find(q => q.id === id), i = c.in.find(q => q[0] === k), v = parseFloat(e.target.value); if (isFinite(v)) S.calc[id + k] = v / kk(i[3]).f; runCalc(c); });
 
 /* ---- wiki ---- */
@@ -307,8 +335,10 @@ addEventListener('hashchange', route);
 function lang() {
   document.documentElement.lang = S.lang; for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.dataset.t);
   $('lang-en').setAttribute('aria-pressed', S.lang === 'en'); $('lang-tr').setAttribute('aria-pressed', S.lang === 'tr'); $('units').textContent = T(imp() ? 'imperial' : 'metric'); $('units').setAttribute('aria-label', `${T('units')}: ${T(imp() ? 'imperial' : 'metric')}`);
-  form(); results(); saveBox(); calcs(); route(true);
+  $('safe').checked = S.safe; form(); results(); saveBox(); calcs(); route(true);
 }
+function setSafe(v) { S.safe = SAFE = v; $('safe').checked = v; form(); results(); calcs(); }
+$('safe').addEventListener('change', e => setSafe(e.target.checked));
 $('lang-en').onclick = () => { S.lang = 'en'; lang(); }; $('lang-tr').onclick = () => { S.lang = 'tr'; lang(); };
 $('units').onclick = () => { S.units = imp() ? 'm' : 'i'; lang(); };
 $('det-0').onclick = () => { S.full = false; form(); persist(); }; $('det-1').onclick = () => { S.full = true; form(); persist(); };
@@ -318,11 +348,11 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !/INPUT|TEXTA
 const hot = window.claude?.hot, start = s => {
   const o = { ...store, ...(s || {}) };
   S.lang = o.lang === 'tr' || o.lang === 'en' ? o.lang : (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en';
-  S.units = o.units === 'i' ? 'i' : 'm'; S.full = !!o.full; S.name = typeof o.name === 'string' ? o.name.slice(0, 60) : '';
+  S.units = o.units === 'i' ? 'i' : 'm'; S.full = !!o.full; S.safe = SAFE = o.safe !== false; S.name = typeof o.name === 'string' ? o.name.slice(0, 60) : '';
   S.saved = Array.isArray(o.saved) ? o.saved.map(x => ({ name: String(x?.name ?? '').slice(0, 60), d: clean(x?.d) })).filter(x => x.d) : [];
   if (o.calc && typeof o.calc === 'object') for (const k in o.calc) if (isFinite(o.calc[k])) S.calc[k] = +o.calc[k];
   S.d = clean(o.d) || autosize('trainer', 1400); lang();
 };
-hot?.snapshot?.(() => ({ d: S.d, lang: S.lang, units: S.units, full: S.full, name: S.name, saved: S.saved, calc: S.calc }));
+hot?.snapshot?.(() => ({ d: S.d, lang: S.lang, units: S.units, full: S.full, safe: S.safe, name: S.name, saved: S.saved, calc: S.calc }));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 }

@@ -129,7 +129,35 @@ function prop(d) {
   return { T0, vp: rs * d.ppitch * .0254, rpm, Ps, Pe, V, I: Pe / V };
 }
 
-function analyse(d) {
+/* Two sets of formulas. SAFE = published formulas only, with cautious constants. Otherwise the detailed model. */
+let SAFE = false;
+const analyse = d => SAFE ? proven(d) : detailed(d);
+/* cautious maximum lift coefficient of the whole plane: at or below the detailed estimate for every airfoil from 400 mm span up */
+const safeClm = d => Math.floor(({ flat: .5, kfm: .6, plank: .65, n0012: .7, mh45: .7, mh60: .7, ag35: .75, e387: .75 }[d.airfoil] || .8) * (d.layout === 'wing' ? .85 : d.layout === 'canard' ? .7 : 1) * 20 + 1e-9) / 20;
+/* Neutral point in mm. Tail behind: formula 5 of MIT's Basic Aircraft Design Rules times a tail efficiency.
+   Canard: area-weighted quarter chords with the canard counted 1.4 times. No tail: quarter point of the MAC. */
+const npTail = (w, h, Sh, eta) => w.xac + eta * (1 + 2 / w.AR) / (1 + 2 / h.AR) * Math.max(0, 1 - 4 / (w.AR + 2)) * Sh * (h.xac - w.xac) / w.S;
+const npCanard = (w, c) => (w.S * w.xac + 1.4 * c.S * c.xac) / (w.S + 1.4 * c.S);
+function proven(d) {
+  const r = detailed(d), w = r.w, S = w.S / 1e6, W = d.auw / 1000 * GR;
+  r.safe = true; r.dxf = 0; r.eta = d.tail === 't' ? .9 : .8;
+  r.np = r.less ? w.xac : d.layout === 'canard' ? npCanard(w, r.h) : npTail(w, r.h, r.Sh, r.eta);
+  r.smR = d.layout === 'canard' ? [10, 20] : [5, 15];
+  r.cg = r.np - r.sm * w.mac; r.cgA = r.np - r.smR[1] / 100 * w.mac; r.cgB = r.np - r.smR[0] / 100 * w.mac; r.cgPct = (r.cg - w.xle) / w.mac * 100;
+  r.lv = r.isV ? r.h.xac - r.cg : r.fp ? r.fp.xac - r.cg : 0; r.Vv = r.Sv * r.lv / (w.S * d.span);
+  r.clmax = +d.clm; r.Slift = S; r.vs = Math.sqrt(2 * W / (RHO * S * r.clmax)); r.clc = r.less ? .4 : .5; /* typical cruise values, so the assumed CLmax does not flatter B or twist */
+  r.eda = d.kink ? lerp(d.dihedral, d.dih2, 1 - (d.kpos / 100) ** 1.5) : +d.dihedral; r.B = r.lv > 0 ? r.lv / d.span * r.eda / r.clc : 0;
+  if (r.need != null) r.need = (r.clc * r.sm - AIRFOILS[d.airfoil].cm) / (1.4e-5 * w.AR ** 1.43 * w.sw4);
+  /* balance only from parts the user typed in full */
+  const u = d.bal || {}, k = PARTS.filter(p => u[p]?.m != null && u[p]?.x != null);
+  r.typed = k.length; r.typedM = k.reduce((s, p) => s + u[p].m, 0); r.cgReal = r.typedM ? k.reduce((s, p) => s + u[p].m * u[p].x, 0) / r.typedM : NaN;
+  r.typedAll = Math.abs(r.typedM - d.auw) <= .08 * d.auw; r.smReal = r.typedAll ? (r.np - r.cgReal) / w.mac : NaN;
+  return r;
+}
+/* advice that rests only on these formulas or on plain geometry */
+const SAFE_NOTES = new Set('smNeg smLow smHigh smOk vhLow vhOk vhHigh armShort vvBad vvLow vvHigh vvOk heavy heavyish light realTail arHigh taper washin noElevon noAil noAilOk dihHigh plankFoil wingFoil twistLow twistHigh twistOk elevon reflexTail vAng vInfo invInfo invLow tInfo propBoom spiral spiralOk rules'.split(' '));
+
+function detailed(d) {
   const r = {}, M = MISSIONS[d.mission], af = AIRFOILS[d.airfoil];
   const w = r.w = plan(wingSegs(d)), S = w.S / 1e6, c = w.mac / 1000, b = d.span / 1000, W = d.auw / 1000 * GR;
   const less = r.less = tailless(d);
@@ -348,13 +376,13 @@ function autosize(mission, span, o = {}) {
     nose: 200, fw: Math.max(30, r5(span * m.bw)), fh: Math.max(30, r5(span * m.bw * 1.2)), body: lay === 'conv' ? o.body || m.body : 'std',
     boomd: Math.max(5, Math.round(span * .008)), boomgap: 300, podx: r5(root * 1.25),
     sm: m.sm, auw: 1000, pmode: o.pmode === 'none' ? 'none' : 'prop', mount: o.mount || m.mount || 'front', motors: +o.motors || 1, cells: 3, cap: 2200, kv: 1000, pdia: 9, ppitch: 6, thrust: 1000, vex: 100,
-    ailC: m.ail[0], ailS: m.ail[1], elC: m.el || 30, rudC: 35, flaps: m.flaps || 0, gear: +(o.gear ?? m.gear ?? 0), bal: {}
+    clm: 1, tmeas: 0, ailC: m.ail[0], ailS: m.ail[1], elC: m.el || 30, rudC: 35, flaps: m.flaps || 0, gear: +(o.gear ?? m.gear ?? 0), bal: {}
   };
   if (lay === 'delta') d.sweep = r5(root - tip);
   else if (m.sw) d.sweep = Math.max(0, r5(Math.tan(m.sw * RAD) * span / 2 + .25 * (root - tip)));
   else d.sweep = r5((root - tip) * (d.mission === 'warbird' ? .4 : .35));
   d.ksweep = r5(d.sweep * .4);
-  fit(d); if (d.body === 'twin') d.podx = r5(root * 1.15);
+  d.clm = safeClm(d); fit(d); if (d.body === 'twin') d.podx = r5(root * 1.15);
   d.auw = Math.max(30, Math.round(m.wcl * 1000 * (S / 1e6) ** 1.5 / 10) * 10);
   d.nose = r5(less ? (lay === 'delta' ? root * .12 : root * .5) : lay === 'canard' ? 0 : root * (d.body === 'pod' ? 1.35 : 1.05));
   if (d.mount === 'rear' && lay === 'conv') d.nose = r5(root * 1.35);
@@ -453,7 +481,7 @@ function fixBattery(d) {
 function advise(d, r) {
   const out = [], M = targets(d.mission, d.layout), k = 3.6;
   const add = (id, sev, v = {}, fix = null, wiki = '') => out.push({ id, sev, v, fix, wiki });
-  const tail = x => sizeTail(x), threeD = d.mission === 'threeD';
+  const tail = x => sizeTail(x), threeD = d.mission === 'threeD' && !r.safe;
   /* pitch */
   if (d.sm < 3 && !threeD) add('smNeg', 'bad', { sm: d.sm }, x => { x.sm = M.sm; }, 'cg');
   else if (d.sm < (d.layout === 'canard' ? 8 : threeD ? 2 : 5)) add('smLow', 'warn', { sm: d.sm }, x => { x.sm = M.sm; }, 'cg');
@@ -461,7 +489,7 @@ function advise(d, r) {
   else add('smOk', 'good', { sm: d.sm }, null, 'cg');
   if (d.layout === 'conv') {
     if (r.Vh < .3) add('vhLow', 'bad', { v: r.Vh }, tail, 'htail');
-    else if (r.Vh < .4) add('vhLowish', 'warn', { v: r.Vh }, tail, 'htail');
+    else if (r.Vh < .4 && !r.safe) add('vhLowish', 'warn', { v: r.Vh }, tail, 'htail');
     else if (r.Vh > .9) add('vhHigh', 'warn', { v: r.Vh }, tail, 'htail');
     else add('vhOk', 'good', { v: r.Vh }, null, 'htail');
     if (r.larm < 1.9) add('armShort', 'warn', { v: r.larm }, tail, 'htail');
@@ -469,7 +497,7 @@ function advise(d, r) {
   if (d.pmode === 'prop' && d.pdia > maxProp(d) + .01) add('propBoom', 'bad', { v: Math.max(0, maxProp(d)), d: d.pdia }, x => { if (!isVee(x) && x.tail !== 'h') x.boomgap = Math.min(x.hspan, r5(x.pdia * 25.4 + x.boomd + 25)); if (x.pdia > maxProp(x)) sizePower(x); }, 'fusetypes');
   if (d.layout === 'conv' && d.tail === 'inv' && d.body !== 'twin') add('invLow', 'info', { z: d.vlen * Math.sin(d.vang * RAD) }, null, 'fusetypes');
   /* yaw */
-  const lo = r.less ? .01 : r.w.AR > 9 ? .015 : .022;
+  const lo = r.safe ? .0195 : r.less ? .01 : r.w.AR > 9 ? .015 : .022;
   if (r.Vv < lo * .6) add('vvBad', 'bad', { v: r.Vv }, d.fin === 'none' && d.layout !== 'conv' ? x => { x.fin = 'winglets'; sizeTail(x); } : tail, 'vtail');
   else if (r.Vv < lo) add('vvLow', 'warn', { v: r.Vv }, tail, 'vtail');
   else if (r.Vv > .085) add('vvHigh', 'warn', { v: r.Vv }, tail, 'vtail');
@@ -484,9 +512,9 @@ function advise(d, r) {
   else if (r.struct < .36) add('tightStruct', 'warn', { v: r.struct * 100 }, null, 'balance');
   /* balance */
   if (Math.abs(r.total - d.auw) > d.auw * .08) add('massOff', 'warn', { a: r.total, b: d.auw }, x => { x.auw = Math.round(r.total); }, 'balance');
-  if (!r.batOk && !(d.bal.battery?.x != null)) add(r.batX < r.batMin ? 'batFwd' : 'batAft', 'warn', { x: r.batX, need: r.batX < r.batMin ? r.batMin - r.batX : r.batX - r.batMax, g: Math.abs(r.ballast) },
+  if (!r.safe && !r.batOk && !(d.bal.battery?.x != null)) add(r.batX < r.batMin ? 'batFwd' : 'batAft', 'warn', { x: r.batX, need: r.batX < r.batMin ? r.batMin - r.batX : r.batX - r.batMax, g: Math.abs(r.ballast) },
     x => { fixBattery(x); }, 'balance');
-  else if (r.smReal < .02 && Object.keys(d.bal).length) add('realTail', 'bad', { v: r.smReal * 100 }, x => { x.bal = { ...x.bal }; if (x.bal.battery) x.bal.battery = { ...x.bal.battery, x: undefined }; }, 'balance');
+  else if (r.smReal < .02 && Object.keys(d.bal).length) add('realTail', 'bad', { v: r.smReal * 100 }, r.safe ? null : x => { x.bal = { ...x.bal }; if (x.bal.battery) x.bal.battery = { ...x.bal.battery, x: undefined }; }, 'balance');
   else if (r.batOk) add('batOk', 'good', { x: d.bal.battery?.x ?? r.batX }, null, 'balance');
   /* planform */
   if (r.w.AR > 14) add('arHigh', 'warn', { v: r.w.AR }, null, 'wing');
@@ -544,5 +572,5 @@ function advise(d, r) {
   if (r.ail && !threeD && !r.less) add(r.B > 5 ? 'spiralOk' : 'spiral', r.B > 5 ? 'good' : 'info', { v: r.B }, null, 'angles');
   if (d.auw >= 250) add('rules', 'info', { w: d.auw }, null, 'firstflight');
   const ord = { bad: 0, warn: 1, info: 2, good: 3 };
-  return out.sort((a, b) => ord[a.sev] - ord[b.sev]);
+  return out.filter(n => !r.safe || SAFE_NOTES.has(n.id)).sort((a, b) => ord[a.sev] - ord[b.sev]);
 }
