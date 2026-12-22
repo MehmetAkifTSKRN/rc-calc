@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Neutral point check</title>
+<style>body{font:16px/1.5 sans-serif;max-width:760px;margin:30px auto;padding:0 16px}td,th{padding:4px 14px 4px 0;text-align:left}</style>
+<h1>Neutral point: site formulas against a vortex-lattice solver</h1>
+<p>Difference in % of the mean chord. Negative means the site places the neutral point further forward, which is the safe side. The fuselage term is left out because the solver only knows lifting surfaces.</p>
+<p id="s">Calculating…</p><table id="t"></table>
+<script src="../engine.js"></script><script src="../i18n.js"></script><script src="../preview.js"></script><script src="vlm.js"></script>
+<script>
+setTimeout(() => {
+  const L = [...['conv', 't', 'cross', 'h', 'v', 'inv'].flatMap(tail => ['std', 'pod', 'twin'].map(body => ({ layout: 'conv', tail, body }))), { layout: 'wing' }, { layout: 'delta' }, { layout: 'canard' }].filter(o => !(o.tail === 'v' && o.body === 'twin'));
+  const E = {}, all = [];
+  for (const o of L) for (const m of ['trainer', 'sport', 'glider', 'warbird', 'mapper']) {
+    const d = autosize(m, o.layout === 'delta' ? 800 : 1400, o), r = analyse(d), S = vlmSurfs(d);
+    if (o.layout === 'canard') for (const s of S) if (s.id === 'tail') { s.a[2] = s.b[2] = 50; } /* keep the wake off the wing panels */
+    const e = (r.np + r.dxf - vlmNP(S, r.w.S, r.w.mac, r.cg, 4, 12).np) / r.w.mac * 100; (E[o.layout === 'conv' ? 'tail: ' + OPT.tail[o.tail][0] : OPT.layout[o.layout][0]] ??= []).push(e); all.push(e);
+  }
+  document.getElementById('t').innerHTML = '<tr><th>Type<th>Designs<th>Lowest<th>Highest</tr>' + Object.entries(E).map(([k, a]) => `<tr><td>${k}<td>${a.length}<td>${Math.min(...a).toFixed(1)}<td>${Math.max(...a).toFixed(1)}</tr>`).join('');
+  document.getElementById('s').textContent = `${all.length} designs, rms difference ${Math.sqrt(all.reduce((s, x) => s + x * x, 0) / all.length).toFixed(1)}%.`;
+}, 30);
+</script></html>

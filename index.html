@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RC plane designer</title>
+<meta name="claude:search" content="Bilingual English and Turkish RC plane design calculator. Choose the layout, fuselage (full, single boom, twin boom) and tail (conventional, T, H, V, inverted V, flying wing, delta, canard) and it sizes the plane, shows tail volumes, neutral point, balance point and stall speed with worked formulas, a 3D and dimensioned preview, and plain-language advice on how it will fly. Includes quick calculators and a beginner wiki. White page with a sky-blue preview. Also known as a CG calculator or model aircraft sizing tool.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#designer"><svg viewBox="0 0 34 26" width="34" height="26" aria-hidden="true"><path d="M17 0c1.6 0 2.3 2 2.3 5v3L34 12v3.4L19.3 14l-.8 7 4.5 2.4V26L17 24.8 11 26v-2.6l4.5-2.4-.8-7L0 15.4V12l14.7-4V5C14.700 2 15.400 0 17 0z"/></svg><span data-t="title">RC Plane Designer</span></a>
+  <nav><a href="#designer" data-t="navD">Designer</a><a href="#calculators" data-t="navC">Calculators</a><a href="#wiki" data-t="navW">Wiki</a></nav>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Language / Dil"><button id="lang-en" type="button" lang="en">English</button><button id="lang-tr" type="button" lang="tr">Türkçe</button></div>
+    <button id="units" type="button" class="ghost"></button>
+  </div>
+</header>
+
+<main id="p-designer">
+  <section id="panel">
+    <div class="ptop">
+      <h1 data-t="h1">Design your own RC plane</h1>
+      <p data-t="intro"></p>
+      <div class="row">
+        <div class="seg" role="group" id="detail"><button id="det-0" type="button" data-t="simple">Basic</button><button id="det-1" type="button" data-t="full">All options</button></div>
+        <button id="undo" type="button" class="ghost" data-t="undo">Undo</button><button id="redo" type="button" class="ghost" data-t="redo">Redo</button>
+      </div>
+    </div>
+    <div id="form"></div>
+  </section>
+  <section id="view">
+    <div id="stage">
+      <div class="seg tabs" role="group" id="tabs"><button id="t-3d" type="button" data-t="v3d">3D</button><button id="t-top" type="button" data-t="vTop">Top plan</button><button id="t-side" type="button" data-t="vSide">Side</button><button id="t-front" type="button" data-t="vFront">Front</button></div>
+      <div id="s3d"><canvas id="cv" tabindex="0" role="img" aria-label="3D"></canvas><i class="tag cgt" id="cgt"><b>CG</b></i><i class="tag npt" id="npt"><b>NP</b></i><p class="hint" id="hint" data-t="drag"></p></div>
+      <div id="s2d" hidden></div>
+    </div>
+    <div id="keys"></div>
+    <div class="pad">
+      <h2 data-t="maths">The maths</h2><p class="sub" data-t="mathsSub"></p>
+      <div id="maths"></div>
+      <h2 data-t="how">How it will fly</h2>
+      <div class="two"><p id="verdict"></p><div id="scores"></div></div>
+      <h2 data-t="notes">Advice for this design</h2>
+      <div id="notes"></div>
+      <h2 data-t="bal"></h2><p class="sub" data-t="balSub"></p>
+      <div id="bal"></div>
+      <h2 data-t="numbers"></h2>
+      <div id="numbers"></div>
+      <h2 data-t="save"></h2>
+      <div id="save"></div>
+    </div>
+  </section>
+</main>
+<main id="p-calculators" class="page" hidden><h1 data-t="calcH"></h1><p class="sub" data-t="calcSub"></p><div id="calcs"></div></main>
+<main id="p-wiki" class="page" hidden></main>
+<footer><p data-t="foot"></p></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="engine.js"></script>
+<script src="i18n.js"></script>
+<script src="wiki.js"></script>
+<script src="preview.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
